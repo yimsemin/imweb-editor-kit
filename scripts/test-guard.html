@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>guard test</title>
+<design-mode-magnet></design-mode-magnet><button id="ok" onclick="window.okClicks=(window.okClicks||0)+1">일반 버튼</button>
+<script>
+const r = document.querySelector('design-mode-magnet').attachShadow({ mode: 'open' });
+r.innerHTML = '<button class="publish-button_publishButton__x">게시완료</button>';
+window.published = 0;
+r.querySelector('button').addEventListener('click', () => { window.published++; });
+</script>
