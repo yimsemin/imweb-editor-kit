@@ -534,10 +534,18 @@ async page => {
 
   // ---- 갤러리(사이트 DB 와 연결됨) ----------------------------------------------------------
   // 갤러리 위젯의 이미지는 사이트 갤러리 DB 에 저장되고, 디자인을 게시하기 전에도 서버에 즉시 반영된다.
-  // 이 도구가 만든 DB 는 이름이 모두 'POC-' 로 시작한다(add-widget 이 만들자마자 바꾼다). 기존 갤러리에 연결된
-  // 위젯을 고르지 않도록 변경 동작은 연동 이름이 'POC-' 로 시작할 때만 허용한다. 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다.
+  // DB 이름 접두어가 변경 권한이다. 'POC-': 테스트용(이 도구가 만들고 자유롭게 변경). 'AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
+  // (변경이 곧 라이브 반영이고 되돌릴 수 없다. 사용자의 명시적 승인을 받은 변경에만 인자 live:true 를 넣는다). 그 밖의 이름은 읽기만 한다.
+  // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 'AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
   const guardGallery = (name, renaming = false) => {
-    if (!(/^POC-/.test(name) || (renaming && /^이름 없는 갤러리#\d+$/.test(name)))) fail(`안전장치: 갤러리 '${name}' 는 POC- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 POC- 이름을 붙인다)`);
+    if (/^POC-/.test(name)) return;
+    if (/^AI-/.test(name)) {
+      if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
+      return;
+    }
+    if (renaming && op.adopt === true && /^AI-/.test(op.name_new || '')) return; // 사용자 승인 뒤 이름만 바꿔 AI- 를 붙인다
+    if (renaming && /^이름 없는 갤러리#\d+$/.test(name)) return;
+    fail(`안전장치: 갤러리 '${name}' 는 POC- 또는 AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 AI- 를 붙인다)`);
   };
 
   if (op.name === 'gallery-link') {
@@ -562,7 +570,7 @@ async page => {
     const name = await openGallery(id);
     const items = await page.locator(GALLERY_ITEM).count();
     await closeGallery();
-    return { ok: true, id, name, items, safeToEdit: /^POC-/.test(name), unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
+    return { ok: true, id, name, items, safeToEdit: /^POC-/.test(name), kind: /^POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
@@ -570,7 +578,9 @@ async page => {
     // index 는 0부터이며 화면 목록 순서다. 새 이미지는 목록 맨 앞에 들어간다. 삭제는 큰 번호부터 처리한다.
     const id = outerId(op.id);
     const name = await openGallery(id);
-    guardGallery(name, op.name_new != null && !(op.replace || op.remove || op.title != null || op.body != null));
+    const renameOnly = op.name_new != null && !(op.replace || op.remove || op.title != null || op.body != null);
+    if (op.adopt === true && !renameOnly) fail('adopt 는 이름 바꾸기(name_new)만 한다');
+    guardGallery(name, renameOnly);
     const sel = page.locator(GALLERY_ITEM);
     const before = await sel.count();
     const done = {};

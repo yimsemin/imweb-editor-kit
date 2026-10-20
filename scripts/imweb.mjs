@@ -21,14 +21,14 @@
 //     gallery-info '{"id":"w…"}'
 //     gallery-add  '{"id":"w…","file":"경로.png"}'
 //     gallery-link '{"id":"w…","to":"POC-…"}'            (위젯이 읽는 갤러리 변경. 지금 POC- 갤러리인 위젯만)
-//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"POC-…"}'  (제목·설명은 첫 항목만)
+//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"POC-…"}'  (제목·설명은 첫 항목만. AI- 갤러리는 "live":true 필요, 기존 갤러리에 AI- 붙이기는 {"name_new":"AI-…","adopt":true}로 사용자 승인 뒤에만)
 //   게시판 글(미리보기 화면, 기본 탭은 'tab' 인자로 지정)
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
 //     board-edit   '{"url":"…","idx":"175…","subject":"…","image":"경로.png","replaceImage":true}'
 //     board-delete '{"url":"…","idx":"175…"}'
 //     board-info   '{"url":"…"}'
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
-// 갤러리·게시판 등은 사이트 DB 를 바꾼다. 이 도구가 만든 DB 는 이름이 모두 'POC-' 로 시작하고, 그 DB 에서만 변경한다.
+// DB 이름 접두어: 'POC-' 는 테스트용(자유롭게 변경), 'AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
