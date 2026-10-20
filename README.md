@@ -95,6 +95,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/PAGE-SETTINGS.md](docs/PAGE-SETTINGS.md) | 페이지(메뉴) 설정 항목의 뜻과 요청별 설정(URL·링크 미리보기·SEO) | 둘 다 |
 | [docs/PAGE-REDESIGN.md](docs/PAGE-REDESIGN.md) | 운영 중인 페이지를 새 자료로 크게 바꾸는 절차(백업·섹션·모바일·확인) | 둘 다 |
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 앞으로 지원할 후보(헤더·푸터, 팝업, 글로벌 등)와 항목을 끝낼 때 고칠 곳 | 사람·AI 에이전트 |
 | [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
 | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`·`develop`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
