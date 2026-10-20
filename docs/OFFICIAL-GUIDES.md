@@ -11,7 +11,7 @@
 | [imweb.me/faq](https://imweb.me/faq) | 같은 가이드의 다른 목록. 분류별 글이 스크립트로 채워져 일반 요청으로는 목록을 얻지 못한다 |
 | [imweb.me/edu](https://imweb.me/edu) | 고객 성장 센터. 쿠폰·알림톡·SEO 설정·커스텀 위젯 등 운영·마케팅 교육. 디자인 모드 편집 절차는 다루지 않는다 |
 | 웹 검색 | `site:imweb.me` + 키워드. 문제가 생겼을 때 최신 내용을 찾는 기본 수단 |
-| [AI 툴킷](https://github.com/imwebme/imweb-ai-toolkit) | 주문·상품·회원 등 운영 데이터 조회용 공식 도구. 디자인 편집은 지원하지 않는다 |
+| [AI 툴킷](https://github.com/imwebme/imweb-ai-toolkit) | 운영 데이터용 공식 도구. 이 프로젝트와의 역할 구분은 [ABOUT.md](ABOUT.md#왜-만들었나) |
 | `help.imweb.me` | "사이트 기간 만료" 화면이다. 쓸 수 없다 |
 
 ## 디자인 편집에 쓸 만한 글 (`/qna?mode=faq&q=<번호>`)

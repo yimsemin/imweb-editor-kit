@@ -1,5 +1,7 @@
 # imweb-editor-kit — Claude Code 개발 인수인계
 
+> 최초 요구사항 원문이다. 현재 범위와 상태는 [README](../README.md)·[ABOUT.md](ABOUT.md)·[AGENTS.md](../AGENTS.md)가 기준이고, 충돌하면 그쪽을 따른다.
+
 > **상태:** 단기 실증(PoC) 우선 · 프로젝트명은 임시
 > **실행 주체:** Claude Code · **대상:** 기존 아임웹 홈페이지의 디자인 모드
 
