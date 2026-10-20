@@ -1,55 +1,96 @@
 # imweb-editor-kit
 
-기존 아임웹 홈페이지의 디자인 모드를 AI 에이전트(Claude Code)가 자연어 요청으로 수정할 때, 화면 캡처와 반복 클릭을 줄이기 위한 임시 도구다. 공식 [Playwright CLI](https://playwright.dev/agent-cli/introduction), 프로젝트 Skill, 소규모 스크립트로 구성된다. 아임웹 공식 디자인 편집 API가 생기면 대체한다.
+AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 홈페이지를 수정할 때 드는 탐색·스크린샷·토큰을 줄이는 **임시 도구**다. 공식 [Playwright CLI](https://playwright.dev/agent-cli/introduction), 에이전트용 Skill, 소규모 스크립트로 이루어져 있다.
 
-**'게시완료'(변경이 있으면 '게시하기') 버튼은 에이전트가 누르지 못하게 막혀 있다. 게시는 항상 사용자가 직접 한다.**
+> **비공식 프로젝트다.** 아임웹(Imweb)과 제휴·후원 관계가 없다. 아임웹 편집기의 화면 구조를 읽어 동작하므로 아임웹 UI가 바뀌면 깨질 수 있다. 아임웹이 공식 디자인 편집 API를 제공하면 이 프로젝트는 그쪽으로 대체되고 종료된다([수명](docs/ABOUT.md#언제까지-유지되나)).
 
-현재 상태와 한계는 [docs/POC-RESULT.md](docs/POC-RESULT.md), 요구사항 원문은 [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md).
+> **'게시완료' 버튼은 에이전트가 누르지 못하게 막혀 있다.** 게시는 항상 사람이 직접 한다.
 
-## 준비
+## 무엇을 하나
 
-Node.js 24와 Chrome이 필요하다.
+"소개 문구를 …로 바꿔줘", "이 페이지에 버튼을 추가하고 링크를 걸어줘" 같은 자연어 요청을 에이전트가 처리할 때, 화면을 매번 처음부터 해석하지 않고 **검증된 한 줄 명령**으로 편집한다.
+
+| 영역 | 할 수 있는 일 |
+| --- | --- |
+| 페이지·텍스트 | 페이지 이동, 텍스트 수정 |
+| 위젯 | 이미지·버튼·텍스트·가로선 추가, 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 |
+| 갤러리·게시판 | 갤러리 이미지 추가·교체·삭제·제목 수정, 게시판 글 작성·수정·삭제 (새로 만든 비공개 DB만) |
+| PC·모바일 | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김 |
+| 페이지 속성 | 제목·설명·메뉴 숨김·검색엔진 차단 등 SEO 설정 |
+
+같은 3건(문구 수정, 위젯 추가, 방금 추가한 위젯 삭제)을 즉흥 브라우저 조작과 비교하면 호출 22→6회, 스크린샷 판독 7→0회, 출력 약 78,000자→148자였다. 표본이 작아 일반화하지 않는다. 검증 결과와 한계는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
+
+## 누구를 위한 것인가
+
+- 아임웹 사이트를 운영하며 Claude Code 같은 코딩 에이전트로 수정 작업을 맡기려는 사람.
+- 에이전트가 아임웹 편집기를 다루는 방법이 필요한 사람. 에이전트용 안내는 [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md).
+
+맞지 않는 경우: 주문·회원·상품 데이터는 [아임웹 공식 AI Toolkit](https://github.com/imwebme/imweb-ai-toolkit)이 다룬다. 이 프로젝트는 **디자인 모드 편집만** 다룬다.
+
+## 시작하기
+
+필요한 것: Node.js 24, Chrome, 아임웹 관리자 계정.
 
 ```sh
+git clone <이 저장소 주소>
+cd imweb-editor-kit
 npm ci
-node scripts/test-guard.mjs   # 모든 항목 PASS면 차단 장치 정상(npm test와 같다)
+npm test        # 게시 차단 장치 10개 항목이 모두 PASS여야 한다(실제 사이트 불필요)
 ```
 
-## 사용
+1. 이 폴더에서 에이전트를 연다. Claude Code는 프로젝트 Skill `imweb-editor`와 `playwright-cli`를 자동으로 읽는다. 다른 에이전트는 [AGENTS.md](AGENTS.md)와 [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md)를 먼저 읽게 한다.
+2. 편집기를 연다. **로그인은 열린 Chrome 창에서 직접 한다.** 비밀번호를 에이전트에 알려주지 않는다.
+   ```sh
+   npx playwright-cli open https://<내 사이트>/admin/design
+   ```
+3. 에이전트에게 요청한다. **운영 페이지가 아니라 복제한 테스트 페이지에서** 하도록 한다.
+   > 예: "'테스트 페이지'로 이동해서 소개 문구를 '새 문구'로 바꿔줘."
+4. 결과를 편집기에서 확인하고, 마음에 들면 **직접 '게시하기'를 누른다.**
 
-1. 이 폴더에서 Claude Code를 연다. 프로젝트 Skill `imweb-editor`와 공식 `playwright-cli` Skill이 자동으로 보인다.
-2. 편집기를 연다. 로그인은 열린 Chrome 창에서 직접 한다(로그인 상태는 `.playwright-cli/profile`에 저장되며 Git에 포함되지 않는다).
-   ```sh
-   npx playwright-cli open https://<사이트>/admin/design
-   ```
-3. 에이전트에게 요청한다. 예: "복제 테스트 페이지 페이지의 소개 문구를 …로 바꿔줘". 편집은 복제한 테스트 페이지에서만 하도록 한다.
-4. 직접 실행할 수도 있다.
-   ```sh
-   node scripts/imweb.mjs goto-page '{"title":"다른 페이지"}'
-   node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
-   node scripts/imweb.mjs copy-paste '{"find":"위젯 안의 문구"}'
-   node scripts/imweb.mjs delete '{"find":"위젯 안의 문구","which":"last"}'   # copy-paste로 만든 위젯만
-   node scripts/imweb.mjs add-widget '{"type":"image","near":"위젯 안의 문구"}'
-   node scripts/imweb.mjs set-image '{"id":"w…","file":"경로.png"}'
-   node scripts/imweb.mjs set-button '{"id":"w…","text":"문구","url":"https://…"}'
-   sh scripts/poc-repeat.sh "복제 테스트 페이지" "다른 페이지" "PoC 테스트 문구 1" 3
-   sh scripts/poc-repeat-widgets.sh "PoC 테스트 문구 1" 경로.png 3
-   ```
-   갤러리·게시판·페이지 속성 동작과 안전 수칙은 [docs/WIDGETS.md](docs/WIDGETS.md)에 있다. 갤러리·게시판은 사이트 DB를 바꾸고 디자인 게시 전에도 즉시 반영되므로, 새로 만든 비공개 DB에서만 쓴다.
-5. 작업이 끝나도 브라우저는 닫지 않는다. 닫으면 로그인 세션이 사라져 다시 로그인해야 한다. 사용자가 닫으라고 할 때만 `npx playwright-cli close`.
+직접 실행할 수도 있다. 전체 명령과 인자는 [scripts/imweb.mjs](scripts/imweb.mjs) 머리말에 있다.
+
+```sh
+node scripts/imweb.mjs goto-page '{"title":"테스트 페이지"}'
+node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
+```
+
+작업이 끝나도 브라우저는 닫지 않는다. 닫으면 로그인 세션이 사라진다.
+
+## 안전 장치
+
+| 위험 | 장치 |
+| --- | --- |
+| 에이전트가 실수로 게시 | 브라우저 안에서 게시 입력(클릭·키·프로그램 호출)을 차단하는 [scripts/publish-guard.js](scripts/publish-guard.js), Claude Code 훅 [scripts/guard-hook.mjs](scripts/guard-hook.mjs), 우회 옵션 거부 설정 |
+| 운영 데이터 변경 | 편집은 복제 페이지에서. 갤러리·게시판은 사이트 DB에 **즉시** 저장되므로 새로 만든 비공개 DB(이름이 `POC-`로 시작)에서만 변경 |
+| 비밀·실사이트 자료 유출 | 로그인은 사람이 직접. 세션은 `.playwright-cli/`에 저장되며 Git에서 제외. 실제 기업·개인·사이트 정보는 저장소에 올리지 않는다([규칙](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)) |
+
+게시 차단은 브라우저 가드가 기본이고 Claude Code 훅은 추가 방어선이다. 다른 에이전트에서도 `.playwright/cli.config.json`으로 연 브라우저라면 가드가 적용된다. 한계와 상세는 [docs/ABOUT.md](docs/ABOUT.md#안전-모델과-한계), DB 수칙은 [docs/WIDGETS.md](docs/WIDGETS.md).
+
+## 문서 안내
+
+| 문서 | 내용 | 주 독자 |
+| --- | --- | --- |
+| [docs/ABOUT.md](docs/ABOUT.md) | 목적, 만든 이유, 유지 기간, 의도, 활용 방식, 안전 모델 | 사람 |
+| [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md) | 에이전트가 이 도구를 쓰는 절차, 판단 기준, 금지 사항 | AI 에이전트 |
+| [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md) | 작업 절차와 확인된 편집기 구조(Claude Code Skill) | AI 에이전트 |
+| [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, 안전 수칙, 시행착오 | 둘 다 |
+| [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
+| [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
+| [AGENTS.md](AGENTS.md) | 이 저장소를 개발하는 에이전트용 규칙 | AI 에이전트 |
 
 ## 구성
 
 | 경로 | 역할 |
 | --- | --- |
-| `.claude/skills/imweb-editor/SKILL.md` | 아임웹 작업 절차와 확인된 편집기 구조 |
+| `.claude/skills/imweb-editor/` | 아임웹 작업 절차 Skill |
 | `.claude/skills/playwright-cli/` | 공식 Playwright Skill(`playwright-cli install --skills`로 설치) |
 | `.playwright/cli.config.json` | 영구 프로필과 게시 차단 스크립트 주입 설정 |
-| `scripts/publish-guard.js` | 브라우저 안에서 게시 버튼 입력을 차단 |
-| `scripts/guard-hook.mjs` | Claude Code 훅: 게시 대상 명령과 가드 우회 옵션 차단 |
-| `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 이동·텍스트·위젯(이미지·버튼·갤러리·게시판) 추가·이미지 업로드·버튼 설정·삭제, 갤러리 이미지, 게시판 글, 페이지 속성 |
-| `scripts/poc-repeat*.sh` | 텍스트·이동 / 이미지·버튼 / 갤러리·게시판·페이지 속성 반복 검증 |
-| `docs/WIDGETS.md` | 위젯 종류, DB 구조, 안전 수칙, 페이지 속성, 시행착오 |
-| `scripts/test-guard.*` | 차단 장치 자동 검증 |
+| `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 편집 동작 본체 |
+| `scripts/publish-guard.js`, `scripts/guard-hook.mjs` | 게시 차단 |
+| `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요) |
+| `scripts/test-guard.*` | 차단 장치 자동 검증(`npm test`) |
 
-개발 규칙은 [AGENTS.md](AGENTS.md).
+## 라이선스
+
+[MIT](LICENSE).
