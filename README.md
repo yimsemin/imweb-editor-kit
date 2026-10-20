@@ -17,7 +17,7 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 | 갤러리·게시판 | 갤러리 이미지 추가·교체·삭제·제목 수정, 게시판 글 작성·수정·삭제 (`POC-` 테스트 DB, 승인된 `AI-` DB만) |
 | PC·모바일 | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김, 모바일 전용 섹션 추가 |
 | 콘텐츠 블록·설정 | 슬라이드 같은 콘텐츠 블록 추가, 위젯 설정 항목 읽기, 설정 입력칸(예: 모바일 높이) 변경 |
-| 페이지 속성 | 제목·설명·메뉴 숨김·검색엔진 차단 등 SEO 설정 |
+| 페이지 설정 | URL·제목·설명·링크 미리보기 이미지·메뉴 숨김·검색엔진 차단 등([항목 설명](docs/PAGE-SETTINGS.md)) |
 
 같은 3건(문구 수정, 위젯 추가, 방금 추가한 위젯 삭제)을 즉흥 브라우저 조작과 비교하면 호출 22→6회, 스크린샷 판독 7→0회, 출력 약 78,000자→148자였다. 표본이 작아 일반화하지 않는다. 검증 결과와 한계는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
 
@@ -74,7 +74,8 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/ABOUT.md](docs/ABOUT.md) | 목적, 만든 이유, 유지 기간, 의도, 활용 방식, 안전 모델 | 사람 |
 | [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md) | 에이전트가 이 도구를 쓰는 절차, 판단 기준, 금지 사항 | AI 에이전트 |
 | [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md) | 작업 절차와 확인된 편집기 구조(Claude Code Skill) | AI 에이전트 |
-| [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, 안전 수칙, 시행착오 | 둘 다 |
+| [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, PC/모바일 구조, 시행착오 | 둘 다 |
+| [docs/PAGE-SETTINGS.md](docs/PAGE-SETTINGS.md) | 페이지(메뉴) 설정 항목의 뜻과 요청별 설정(URL·링크 미리보기·SEO) | 둘 다 |
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
 | [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
