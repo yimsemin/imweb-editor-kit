@@ -30,18 +30,25 @@
 - 페이지는 접두어를 쓰지 않는다. 테스트 페이지만 이름이 `POC-`로 시작하고, 실제 페이지는 이름을 그대로 둔다(이름이 사이트에 공개된다). 실제 페이지는 사용자가 대상 페이지를 지정했을 때만 편집하고, 게시는 사용자가 한다.
 - 테스트(스킬 검증 포함)는 `POC-` 페이지와 `POC-` DB에서만 한다.
 
-상세는 [docs/WIDGETS.md](docs/WIDGETS.md). 스크립트의 이름 검사는 완벽하지 않으므로 변경 전에 `gallery-info`·`board-info`로 확인한다.
+스크립트가 이름을 검사하는 방식과 `adopt`는 [docs/WIDGETS.md](docs/WIDGETS.md). 스크립트의 이름 검사는 완벽하지 않으므로 변경 전에 `gallery-info`·`board-info`로 확인한다.
 
 ## 실제 사이트 자료 비공개
 
 이 저장소는 공개된다. 실제 기업·개인·사이트를 알아볼 수 있는 자료(도메인, 상호, 페이지·상품명, 게시물·고객 정보, 스크린샷·스냅샷·로그)를 코드·문서·테스트·커밋에 넣지 않는다. 예시는 가상 값을 쓰고 실제 값은 실행 인자로만 넘긴다. 상세는 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것).
+
+## 브랜치와 릴리스
+
+- 브랜치는 `main`(릴리스된 안정판, 다른 사람들이 쓰는 버전)과 `develop`(개발 중인 변경을 모으는 통합 브랜치)이다. 작업 브랜치는 `develop`에서 분기해 `develop`로 PR하고, 일정 범위가 모이면 버전을 올려 `develop` → `main` 릴리스 PR을 연다. `main`·`develop`에 직접 커밋하지 않는다. 아래 공통 작업 규칙의 "작업 브랜치" 규칙을 구체화한 것이다.
+- 버전은 `0.MINOR.PATCH`다. 사용자에게 보이는 변경은 같은 커밋에서 `CHANGELOG.md`의 `[Unreleased]`에 적는다.
+- 상세는 [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)(브랜치·커밋·PR·병합)와 [docs/RELEASING.md](docs/RELEASING.md)(버전·CHANGELOG·릴리스 절차).
 
 ## 실행과 검증
 
 ```sh
 npm ci
 npx playwright-cli open https://<사이트>/admin/design   # 로그인은 사용자가 열린 창에서 직접
-node scripts/test-guard.mjs                              # 가드·훅 동작 검증(실제 사이트 불필요)
+node scripts/test-guard.mjs                              # 가드·훅 동작 검증(실제 사이트 불필요, npm test와 같다)
+npm run check                                            # CHANGELOG 형식·버전 검사
 ```
 
 사용법은 [README.md](README.md), 작업 절차는 [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md).

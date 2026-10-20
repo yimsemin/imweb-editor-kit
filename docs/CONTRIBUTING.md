@@ -11,7 +11,7 @@
 
 ## 받지 않는 기여
 
-게시 차단을 약화하거나 우회하는 변경, 기존 DB를 변경하는 기능, 아임웹 비공개 API 호출, 자체 서버·MCP·웹앱·확장, 범용 위젯 엔진. 범위는 [AGENTS.md](../AGENTS.md)의 "하지 않을 것".
+게시 차단을 약화하거나 우회하는 변경, DB 접두어 권한(`POC-`·`AI-`)을 약화하거나 우회하는 변경, 아임웹 비공개 API 호출, 자체 서버·MCP·웹앱·확장, 범용 위젯 엔진. 범위는 [AGENTS.md](../AGENTS.md)의 "하지 않을 것".
 
 ## 이슈를 올릴 때
 
@@ -34,11 +34,12 @@
 ```sh
 npm ci
 git config core.hooksPath .githooks   # 커밋 형식·비밀 검사 훅
-npm test                              # 변경 후 반드시 통과
+npm test                              # 가드 검증. 변경 후 반드시 통과
+npm run check                         # CHANGELOG 형식·버전 검사
 ```
 
-- 커밋 제목은 `<type>(<scope>): <요약>` (type: feat fix perf refactor docs test build ci chore style revert, 72자 이내). 형식은 `.githooks/commit-msg`가 검사한다.
-- 작업은 `feat/`·`fix/`·`docs/`·`chore/` 브랜치에서 하고 PR을 연다. PR 본문은 `.github/pull_request_template.md`를 따른다.
+- 브랜치는 `main`(릴리스)과 `develop`(통합)이고, 작업은 `feat/`·`fix/`·`docs/`·`chore/` 브랜치를 `develop`에서 분기해 `develop`로 PR한다. 커밋·PR·병합은 [Git 작업 규칙](GIT-WORKFLOW.md), 버전과 CHANGELOG는 [릴리스 규칙](RELEASING.md)이 정한다.
 - 의존성은 `package.json`에만 추가하고 전역 설치를 요구하지 않는다. Windows와 macOS에서 같게 동작해야 한다.
-- 실제 아임웹 사이트가 필요한 검증(`scripts/poc-repeat*.sh`)은 본인의 테스트 사이트·복제 페이지에서만 돌리고, 결과에 실제 사이트 주소나 개인 데이터를 넣지 않는다.
+- 실제 아임웹 사이트가 필요한 검증(`scripts/poc-repeat*.sh`)은 본인의 테스트 사이트의 `POC-` 복제 페이지에서만 돌리고, 결과에 실제 사이트 주소나 개인 데이터를 넣지 않는다.
+- 문서나 스크립트를 셸에서 고칠 때 백틱·`\d` 같은 정규식이 든 텍스트를 `node -e`나 heredoc에 넣으면 셸이 바꿔 버린다. 수정 스크립트를 파일로 만들어 실행하고 결과를 `grep`으로 확인한다.
 - 같은 규칙을 여러 문서에 쓰지 않는다. 정본에 쓰고 링크한다.
