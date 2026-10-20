@@ -645,7 +645,7 @@ async page => {
   }
 
   if (op.name === 'page-settings') {
-    // {title: 트리에서 보이는 메뉴명, set?: {page_title, description, hidden, noindex, ...}}  set 이 없으면 읽기만 한다.
+    // {title: 트리에서 보이는 메뉴명, set?: {name, hover_name, url, page_title, description, og_image, og_image_remove, 옵션 키들}}  set 이 없으면 읽기만 한다.
     const treeOpen = await panelOpen();
     if (!treeOpen) { await page.mouse.click(24, 23); await wait(900); }
     const findTreeItem = async () => {
@@ -688,10 +688,17 @@ async page => {
     const checkbox = (key) => page.locator('#cocoaModal label').filter({ hasText: new RegExp('^\\s*' + LABELS[key] + '\\s*$') }).locator('input[type=checkbox]').first();
     const read = () => page.evaluate(() => {
       const val = (c) => (document.querySelector('#cocoaModal input.' + c) || {}).value;
-      return { name: val('_name'), url: val('_url'), page_title: val('_page_title'), description: val('_description') };
+      const noImg = document.querySelector('#cocoaModal ._represent_img .no-image');
+      const linkInput = [...document.querySelectorAll('#cocoaModal input.dz-form-control')].find((e) => e.getBoundingClientRect().width > 0 && !e.className.includes('width-2') && !/_/.test(e.className.replace('dz-form-control', '')) && e.closest('.form-group') && /메뉴 링크/.test(e.closest('.form-group').innerText));
+      return { name: val('_name'), hover_name: val('_sub_name'), url: val('_url'), page_title: val('_page_title'), description: val('_description'), og_image: !!noImg && noImg.style.display === 'none', link: linkInput ? linkInput.value : null, permission: val('_permission_type') };
     }).then(async (base) => { const options = {}; for (const key of checks) options[key] = await checkbox(key).isChecked().catch(() => null); return { ...base, options }; });
     const before = await read();
     if (op.set) {
+      if (op.set.name != null) { await page.locator('#cocoaModal input._name').fill(op.set.name); await page.keyboard.press('Tab'); }
+      if (op.set.hover_name != null) { await page.locator('#cocoaModal input._sub_name').fill(op.set.hover_name); await page.keyboard.press('Tab'); }
+      if (op.set.url != null) { await page.locator('#cocoaModal input._url').fill(op.set.url); await page.keyboard.press('Tab'); }
+      if (op.set.og_image_remove) { await page.locator('#cocoaModal ._delete_represent_img').dispatchEvent('click'); await wait(1000); } // 삭제 버튼은 마우스를 올려야 보이므로 이벤트로 누른다
+      if (op.set.og_image) { await page.locator('#cocoaModal ._upload_represent_img input[type=file]').setInputFiles(op.set.og_image); await wait(3500); }
       if (op.set.page_title != null) { await page.locator('#cocoaModal input._page_title').fill(op.set.page_title); await page.keyboard.press('Tab'); }
       if (op.set.description != null) { await page.locator('#cocoaModal input._description').fill(op.set.description); await page.keyboard.press('Tab'); }
       for (const [i, key] of checks.entries()) {
@@ -708,8 +715,7 @@ async page => {
       }
     }
     const after = await read();
-    await page.mouse.click(1046, 54); // 닫기
-    await wait(800);
+    if (!op.keep) { await page.mouse.click(1046, 54); await wait(800); } // keep:true 면 설정창을 열어 둔다(화면 확인용)
     return { ok: true, before, after: op.set ? after : undefined, checkOrder: checks };
   }
 

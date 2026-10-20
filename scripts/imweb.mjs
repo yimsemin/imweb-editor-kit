@@ -16,7 +16,7 @@
 //     widget-field '{"id":"w…","fields":[{"label":"모바일 높이","value":"480"}]}'  (설정 패널의 입력칸 값 변경. 토글·버튼은 안 됨)
 //     widget-probe '{"id":"w…"}'                     (위젯 메뉴·설정창 항목 읽기, 읽기 전용)
 //     db-rename   '{"id":"w…","name_new":"POC-…"}'  (새 DB 위젯(캘린더·입력폼·지도·게시판)의 DB 이름을 POC- 로)
-//     page-settings '{"title":"메뉴명","set":{"page_title":"…","description":"…","hidden":true}}'  (set 없으면 읽기만)
+//     page-settings '{"title":"메뉴명","set":{"name":"…","hover_name":"…","url":"…","page_title":"…","description":"…","og_image":"경로.png","og_image_remove":true,"hidden":true,"noindex":true,…}}'  (옵션 키: hidden top_hidden bottom_hidden repeat_hidden first_child no_pulldown noindex. set 없으면 읽기만. 항목 뜻은 docs/PAGE-SETTINGS.md)
 //   갤러리(사이트 DB)
 //     gallery-info '{"id":"w…"}'
 //     gallery-add  '{"id":"w…","file":"경로.png"}'
@@ -38,6 +38,7 @@ if (!name) { console.error('usage: imweb.mjs <op> [json]'); process.exit(2); }
 const op = { name, ...JSON.parse(json) };
 if (op.file) op.file = resolve(op.file);
 if (op.image) op.image = resolve(op.image);
+if (op.set && op.set.og_image) op.set.og_image = resolve(op.set.og_image);
 if (op.replace) op.replace = op.replace.map((r) => ({ ...r, file: resolve(r.file) }));
 const bin = fileURLToPath(new URL('../node_modules/@playwright/cli/playwright-cli.js', import.meta.url));
 const cli = (...a) => spawnSync(process.execPath, [bin, ...a], { encoding: 'utf8', timeout: 180000 });
