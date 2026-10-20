@@ -25,6 +25,7 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 | 갤러리 | ✅ | 이미지 추가·교체·삭제·제목 수정 (`POC-` 테스트 DB, 승인된 `AI-` DB만) | 이미지 장별 제목·순서 변경 |
 | 게시판 | ✅ | 글 작성·수정·삭제 (같은 DB 제한) | — |
 | 페이지 설정 | ✅ | URL·제목·설명·링크 미리보기 이미지·메뉴 숨김·검색엔진 차단 등([항목 설명](docs/PAGE-SETTINGS.md)) | 접근 권한·메뉴 링크 변경, 사이트 전체 SEO 설정 |
+| 글로벌(언어 사이트) | ⚠️ | 언어 사이트로 이동, 기준 언어 페이지를 읽어 번역·섹션 재구성, 페이지 SEO·푸터 문구 변경([절차](docs/GLOBAL-SITES.md)) | 사이트 간 섹션 복사, 언어 전환 위젯 추가, 언어 사이트 만들기 |
 | PC·모바일 | ⚠️ | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김, 모바일 전용 섹션 추가·문구·이미지 수정 | 게시 후 실제 모바일 화면 확인 |
 | 콘텐츠 블록·설정 | ⚠️ | 풀 배너 슬라이드 추가, 코드 위젯(CSS 애니메이션, DB 무관한 것만), 위젯 설정 항목 읽기, 설정 입력칸(예: 모바일 높이) 변경 | 그 밖의 블록 종류, 블록 항목 안의 편집 |
 | 입력폼 | ⚠️ | 위젯 추가 | 제출, 항목 편집 |
@@ -94,6 +95,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, PC/모바일 구조, 시행착오 | 둘 다 |
 | [docs/PAGE-SETTINGS.md](docs/PAGE-SETTINGS.md) | 페이지(메뉴) 설정 항목의 뜻과 요청별 설정(URL·링크 미리보기·SEO) | 둘 다 |
 | [docs/PAGE-REDESIGN.md](docs/PAGE-REDESIGN.md) | 운영 중인 페이지를 새 자료로 크게 바꾸는 절차(백업·섹션·모바일·확인) | 둘 다 |
+| [docs/GLOBAL-SITES.md](docs/GLOBAL-SITES.md) | 언어 사이트 이동과 기준 언어 페이지에 맞춘 번역·재구성(복사 한계, 번역 규칙, 복제 백업의 DB) | 둘 다 |
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 앞으로 지원할 후보(헤더·푸터, 팝업, 글로벌 등)와 항목을 끝낼 때 고칠 곳 | 사람·AI 에이전트 |
 | [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
