@@ -10,6 +10,7 @@
 | 게시 금지·DB 접두어 권한 규칙 | [AGENTS.md](../AGENTS.md) |
 | 명령 인자 형식 | [scripts/imweb.mjs](../scripts/imweb.mjs) 머리말 |
 | 위젯·DB 구조, PC/모바일 구조, 시행착오 | [WIDGETS.md](WIDGETS.md) |
+| 페이지(메뉴) 설정 항목의 뜻, URL·링크 미리보기·SEO | [PAGE-SETTINGS.md](PAGE-SETTINGS.md) |
 | 브라우저 제어 명령 | `.claude/skills/playwright-cli/SKILL.md` |
 | 검증된 범위와 한계 | [POC-RESULT.md](POC-RESULT.md) |
 
