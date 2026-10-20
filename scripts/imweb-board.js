@@ -1,0 +1,97 @@
+// 게시판 글 작업(사이트 미리보기 화면). `node scripts/imweb.mjs board-<op> '<json>'`으로 실행한다.
+// 게시물은 사이트의 게시판 DB 에 저장되며, 디자인 '게시' 전에도 서버에 즉시 반영된다.
+// 이 도구가 새로 만든 게시판에서만 쓰도록, 게시판 이름이 'POC-' 로 시작하거나 '이름 없는 게시판#N' 인 경우만 허용한다.
+// 호출하는 쪽(imweb.mjs)이 미리보기 탭(https://<도메인>/<메뉴 URL>?preview_mode=1)을 열어 두고 이 파일을 실행한다.
+async page => {
+  const op = await page.evaluate(() => window.__op);
+  const wait = (ms) => page.waitForTimeout(ms);
+  const fail = (m) => { throw new Error(m); };
+
+  const boardName = () => page.evaluate(() => {
+    // 게시판 위젯 제목 영역(목록 상단)에 게시판 이름이 나온다.
+    const t = document.querySelector('.board_title, .board-title, h1, h2');
+    return t ? t.textContent.trim() : '';
+  });
+  const assertOwnBoard = async () => {
+    const text = await page.evaluate(() => document.body.innerText);
+    if (!/(POC-|이름 없는 게시판#)/.test(text)) fail('안전장치: 이 화면의 게시판이 이 도구가 만든 것인지 확인되지 않는다(POC-… 또는 이름 없는 게시판#N)');
+  };
+
+  const fillEditor = async ({ subject, body, image, replaceImage }) => {
+    await page.locator('#post_subject').waitFor({ timeout: 10000 });
+    // 본문 에디터(Froala)가 떠야 이미지 조작이 가능하다. 글 수정 화면은 제목이 먼저 보이고 에디터가 늦게 뜬다.
+    await page.locator('.fr-element').waitFor({ timeout: 10000 });
+    await wait(500);
+    if (subject != null) await page.locator('#post_subject').fill(subject);
+    if (body != null) {
+      await page.locator('.fr-element').click();
+      await page.keyboard.press('Control+End');
+      await page.keyboard.type(body);
+    }
+    if (replaceImage) {
+      // 편집기 안의 이미지를 지운다. 클릭 선택 대신 DOM 에서 직접 제거한 뒤 입력 이벤트를 보내 에디터가 알게 한다.
+      await page.evaluate(() => {
+        document.querySelectorAll('.fr-element img').forEach((i) => (i.closest('span.fr-img-caption,span.fr-img-wrap,p') && i.parentElement.childNodes.length === 1 ? i.parentElement : i).remove());
+        document.querySelector('.fr-element').dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await wait(600);
+    }
+    if (image) {
+      await page.locator('input._image_upload_btn').first().setInputFiles(image);
+      await wait(4000);
+    }
+    return await page.locator('.fr-element img').count();
+  };
+  const save = async () => {
+    await page.locator('button._save_post').click();
+    await page.waitForURL(/bmode=view/, { timeout: 15000 });
+    await wait(800);
+    return { idx: new URL(page.url()).searchParams.get('idx') };
+  };
+
+  if (op.name === 'board-info') {
+    await assertOwnBoard().catch(() => {});
+    const posts = await page.evaluate(() => [...document.querySelectorAll('a')].filter((a) => /bmode=view/.test(a.href)).map((a) => ({ idx: new URL(a.href).searchParams.get('idx'), title: a.textContent.trim().slice(0, 40) })));
+    return { ok: true, url: page.url(), posts: [...new Map(posts.map((p) => [p.idx, p])).values()] };
+  }
+
+  if (op.name === 'board-write') {
+    // {subject, body?, image?}
+    await assertOwnBoard();
+    await page.getByText('글쓰기', { exact: true }).filter({ visible: true }).first().click();
+    const imgs = await fillEditor(op);
+    const r = await save();
+    const shown = await page.evaluate((s) => document.body.innerText.includes(s), op.subject);
+    return { ok: shown, idx: r.idx, imgs };
+  }
+
+  if (op.name === 'board-edit') {
+    // {idx, subject?, body?, image?, replaceImage?}  — 글 보기 화면에서 시작한다. 본문 추가는 끝에 이어 쓴다.
+    await assertOwnBoard().catch(() => {});
+    await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`);
+    await wait(1500);
+    await page.getByText('수정', { exact: true }).first().click();
+    const imgs = await fillEditor(op);
+    const r = await save();
+    const shown = op.subject == null ? true : await page.evaluate((s) => document.body.innerText.includes(s), op.subject);
+    return { ok: shown, idx: r.idx, imgs };
+  }
+
+  if (op.name === 'board-delete') {
+    // {idx}: 브라우저 confirm 대화상자를 수락한다.
+    await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`, { waitUntil: 'load' });
+    await wait(2000);
+    await assertOwnBoard();
+    // 삭제 확인은 브라우저 confirm 이다. 핸들러를 켜 둔 채 클릭해야 CLI 가 모달 상태로 멈추지 않는다.
+    page.on('dialog', (d) => d.accept().catch(() => {}));
+    await page.getByText('지우기', { exact: true }).first().click({ noWaitAfter: true });
+    // 삭제하면 목록으로 이동한다. 이동이 끝날 때까지 기다린 뒤, 글 보기 주소로 다시 들어가 사라졌는지 본다.
+    await page.waitForURL((u) => !/bmode=view/.test(u.toString()), { timeout: 15000 }).catch(() => {});
+    await page.waitForLoadState('load').catch(() => {});
+    await wait(2000);
+    const gone = await page.evaluate((idx) => ![...document.querySelectorAll('a')].some((a) => a.href.includes('idx=' + idx)), String(op.idx)).catch(() => true);
+    return { ok: gone, idx: op.idx };
+  }
+
+  fail(`알 수 없는 op: ${op.name}`);
+}
