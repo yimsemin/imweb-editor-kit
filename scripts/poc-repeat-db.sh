@@ -1,8 +1,8 @@
 #!/bin/sh
 # 새로 만든 비공개 DB(갤러리·게시판)와 페이지 속성을 N회 반복해 재현성을 확인한다.
 # 사용: sh scripts/poc-repeat-db.sh <갤러리 위젯 ID> "<게시판 미리보기 URL>" "<테스트 페이지 메뉴명>" <이미지1> <이미지2> [횟수]
-#   예: sh scripts/poc-repeat-db.sh w2026… "https://<사이트 도메인>/62?preview_mode=1" "복제 테스트 페이지" a.png b.png 3
-# 갤러리·게시판은 'POC-…' 또는 '이름 없는 …#N' 로 시작하는 DB 에서만 동작한다(imweb-ops.js 의 안전장치).
+#   예: sh scripts/poc-repeat-db.sh w2026… "https://<사이트 도메인>/<메뉴 URL>?preview_mode=1" "<복제 테스트 페이지 이름>" a.png b.png 3
+# 갤러리·게시판은 'POC-' 로 시작하는 DB 에서만 동작한다(imweb-ops.js 의 안전장치).
 # 끝나면 갤러리 이미지 개수와 게시판 글 개수가 시작 때와 같아야 한다.
 set -u
 gid="$1"; url="$2"; page="$3"; img1="$4"; img2="$5"; n="${6:-3}"
