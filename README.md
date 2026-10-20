@@ -14,8 +14,9 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 | --- | --- |
 | 페이지·텍스트 | 페이지 이동, 텍스트 수정 |
 | 위젯 | 이미지·버튼·텍스트·가로선 추가, 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 |
-| 갤러리·게시판 | 갤러리 이미지 추가·교체·삭제·제목 수정, 게시판 글 작성·수정·삭제 (새로 만든 비공개 DB만) |
-| PC·모바일 | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김 |
+| 갤러리·게시판 | 갤러리 이미지 추가·교체·삭제·제목 수정, 게시판 글 작성·수정·삭제 (`POC-` 테스트 DB, 승인된 `AI-` DB만) |
+| PC·모바일 | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김, 모바일 전용 섹션 추가 |
+| 콘텐츠 블록·설정 | 슬라이드 같은 콘텐츠 블록 추가, 위젯 설정 항목 읽기, 설정 입력칸(예: 모바일 높이) 변경 |
 | 페이지 속성 | 제목·설명·메뉴 숨김·검색엔진 차단 등 SEO 설정 |
 
 같은 3건(문구 수정, 위젯 추가, 방금 추가한 위젯 삭제)을 즉흥 브라우저 조작과 비교하면 호출 22→6회, 스크린샷 판독 7→0회, 출력 약 78,000자→148자였다. 표본이 작아 일반화하지 않는다. 검증 결과와 한계는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
@@ -43,7 +44,7 @@ npm test        # 게시 차단 장치 10개 항목이 모두 PASS여야 한다(
    ```sh
    npx playwright-cli open https://<내 사이트>/admin/design
    ```
-3. 에이전트에게 요청한다. **운영 페이지가 아니라 복제한 테스트 페이지에서** 하도록 한다.
+3. 에이전트에게 요청한다. 처음에는 **`POC-` 복제 테스트 페이지에서** 시험하고, 실제 페이지는 대상 페이지를 지정해 요청한다.
    > 예: "'테스트 페이지'로 이동해서 소개 문구를 '새 문구'로 바꿔줘."
 4. 결과를 편집기에서 확인하고, 마음에 들면 **직접 '게시하기'를 누른다.**
 
@@ -61,10 +62,10 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | 위험 | 장치 |
 | --- | --- |
 | 에이전트가 실수로 게시 | 브라우저 안에서 게시 입력(클릭·키·프로그램 호출)을 차단하는 [scripts/publish-guard.js](scripts/publish-guard.js), Claude Code 훅 [scripts/guard-hook.mjs](scripts/guard-hook.mjs), 우회 옵션 거부 설정 |
-| 운영 데이터 변경 | 편집은 테스트(`POC-`) 페이지에서 먼저 한다. DB는 라이브에 **즉시** 반영되고 되돌릴 수 없으므로 이름 접두어로 권한을 나눈다: `POC-` 테스트 DB는 변경 가능, `AI-` 접두어가 붙은 DB는 사용자가 승인한 변경만, 나머지는 읽기만 |
+| 운영 데이터 변경 | DB 변경은 라이브에 **즉시** 반영되고 되돌릴 수 없어 이름 접두어로 권한을 나눈다: `POC-` 테스트용, `AI-` 사용자가 수정을 허용한 DB(변경마다 승인), 그 밖은 읽기만([규칙](AGENTS.md#db-위젯-안전-규칙)). 실제 페이지는 사용자가 지정한 곳만 편집하고 게시는 사람이 한다 |
 | 비밀·실사이트 자료 유출 | 로그인은 사람이 직접. 세션은 `.playwright-cli/`에 저장되며 Git에서 제외. 실제 기업·개인·사이트 정보는 저장소에 올리지 않는다([규칙](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)) |
 
-게시 차단은 브라우저 가드가 기본이고 Claude Code 훅은 추가 방어선이다. 다른 에이전트에서도 `.playwright/cli.config.json`으로 연 브라우저라면 가드가 적용된다. 한계와 상세는 [docs/ABOUT.md](docs/ABOUT.md#안전-모델과-한계), DB 수칙은 [docs/WIDGETS.md](docs/WIDGETS.md).
+게시 차단은 브라우저 가드가 기본이고 Claude Code 훅은 추가 방어선이다. 다른 에이전트에서도 `.playwright/cli.config.json`으로 연 브라우저라면 가드가 적용된다. 한계는 [docs/ABOUT.md](docs/ABOUT.md#안전-모델과-한계).
 
 ## 문서 안내
 
@@ -77,6 +78,9 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
 | [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
+| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`·`develop`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
+| [docs/RELEASING.md](docs/RELEASING.md) | 버전, CHANGELOG 작성 기준, 릴리스 절차 | 사람·AI 에이전트 |
+| [CHANGELOG.md](CHANGELOG.md) | 버전별 변경 이력 | 사람 |
 | [AGENTS.md](AGENTS.md) | 이 저장소를 개발하는 에이전트용 규칙 | AI 에이전트 |
 
 ## 구성
@@ -90,7 +94,8 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | `scripts/publish-guard.js`, `scripts/guard-hook.mjs` | 게시 차단 |
 | `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요) |
 | `scripts/test-guard.*` | 차단 장치 자동 검증(`npm test`) |
+| `scripts/release-check.mjs` | CHANGELOG 형식·버전 검사(`npm run check`) |
 
 ## 라이선스
 
-[MIT](LICENSE).
+[MIT](LICENSE). 버전은 [CHANGELOG](CHANGELOG.md)를 따른다.
