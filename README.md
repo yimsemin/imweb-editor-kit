@@ -61,7 +61,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | 위험 | 장치 |
 | --- | --- |
 | 에이전트가 실수로 게시 | 브라우저 안에서 게시 입력(클릭·키·프로그램 호출)을 차단하는 [scripts/publish-guard.js](scripts/publish-guard.js), Claude Code 훅 [scripts/guard-hook.mjs](scripts/guard-hook.mjs), 우회 옵션 거부 설정 |
-| 운영 데이터 변경 | 편집은 복제 페이지에서. 갤러리·게시판은 사이트 DB에 **즉시** 저장되므로 새로 만든 비공개 DB(이름이 `POC-`로 시작)에서만 변경 |
+| 운영 데이터 변경 | 편집은 테스트(`POC-`) 페이지에서 먼저 한다. DB는 라이브에 **즉시** 반영되고 되돌릴 수 없으므로 이름 접두어로 권한을 나눈다: `POC-` 테스트 DB는 변경 가능, `AI-` 접두어가 붙은 DB는 사용자가 승인한 변경만, 나머지는 읽기만 |
 | 비밀·실사이트 자료 유출 | 로그인은 사람이 직접. 세션은 `.playwright-cli/`에 저장되며 Git에서 제외. 실제 기업·개인·사이트 정보는 저장소에 올리지 않는다([규칙](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)) |
 
 게시 차단은 브라우저 가드가 기본이고 Claude Code 훅은 추가 방어선이다. 다른 에이전트에서도 `.playwright/cli.config.json`으로 연 브라우저라면 가드가 적용된다. 한계와 상세는 [docs/ABOUT.md](docs/ABOUT.md#안전-모델과-한계), DB 수칙은 [docs/WIDGETS.md](docs/WIDGETS.md).
