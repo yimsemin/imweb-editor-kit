@@ -291,7 +291,7 @@ async page => {
   }
 
   if (op.name === 'gallery-set') {
-    // {id, name?, add?: [파일...], replace?: [{index, file}], remove?: [index...], title?, body?}
+    // {id, replace?: [{index, file}], remove?: [index...], title?, body?, name_new?}  (이미지 추가는 gallery-add)
     // index 는 0부터이며 화면 목록 순서다. 새 이미지는 목록 맨 앞에 들어간다. 삭제는 큰 번호부터 처리한다.
     const id = outerId(op.id);
     const name = await openGallery(id);
@@ -323,9 +323,8 @@ async page => {
       if (op.body != null) { await page.locator('input._body').filter({ visible: true }).first().fill(op.body); await page.keyboard.press('Tab'); }
     }
     const after = await sel.count();
-    const needUpload = (op.add || []).length;
     await closeGallery();
-    return { ok: true, id, name, before, after, replaced: done.replaced, removed: done.removed, addPending: needUpload, note: needUpload ? "추가는 gallery-add 로 한다(선택창이 필요해 imweb.mjs 가 처리)" : undefined };
+    return { ok: true, id, name, before, after, replaced: done.replaced, removed: done.removed };
   }
 
   if (op.name === 'gallery-add') {

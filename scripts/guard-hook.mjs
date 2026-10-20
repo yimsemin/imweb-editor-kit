@@ -9,7 +9,8 @@ const args = input.tool_input || {};
 const text = JSON.stringify(args);
 const deny = (why) => { console.error(`차단: ${why} 게시완료는 사용자가 직접 누른다.`); process.exit(2); };
 
-const PUBLISH = /게시\s*완료|publish[-_ ]?button|publishButton|\ud(?:[0-9a-f]{3})|게시\u/i;
+// 게시 버튼을 가리키는 문구·클래스. 일반 영어 단어 'publish'만으로는 막지 않는다.
+const PUBLISH = /게시\s*(완료|하기)|publish[-_ ]?button/i;
 
 if (tool === 'Bash' || tool === 'PowerShell') {
   const cmd = String(args.command || '');
@@ -17,7 +18,7 @@ if (tool === 'Bash' || tool === 'PowerShell') {
   if (pw && PUBLISH.test(cmd)) deny('Playwright 명령에 게시완료/publish 대상이 포함되어 있다.');
   if (pw && /--config|PLAYWRIGHT_MCP_CONFIG|\battach\b|--cdp|--extension|--endpoint|--init-script|state-load|delete-data/.test(cmd))
     deny('가드(.playwright/cli.config.json) 우회 가능성이 있는 Playwright 옵션이다.');
-  if (/게시\s*완료/.test(cmd) && /click|dispatchEvent|\.submit\(|press|mouse/i.test(cmd)) deny('게시완료 조작 시도.');
+  if (/게시\s*(완료|하기)/.test(cmd) && /click|dispatchEvent|\.submit\(|press|mouse/i.test(cmd)) deny('게시완료 조작 시도.');
 } else if (/^mcp__.*(chrome|browser|computer|remote-devices|play)/i.test(tool)) {
   if (PUBLISH.test(text)) deny('브라우저 도구 입력에 게시완료/publish 대상이 포함되어 있다.');
 }
