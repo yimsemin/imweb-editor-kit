@@ -23,6 +23,15 @@ async page => {
     }
   };
 
+  // 현재 편집 화면. body 클래스 device_type_pc | device_type_m
+  const currentDevice = () => page.evaluate(() => (document.body.className.match(/device_type_(pc|m)\b/) || [])[1] === 'm' ? 'mobile' : 'pc');
+
+  // 설정 모달의 X(상단 y 30~170, 가운데 영역의 bt-times 아이콘)를 눌러 닫는다. Escape 로는 안 닫힌다. 우측 설정 패널은 x>1500 이라 제외한다.
+  const closeModal = async () => {
+    const x = await page.evaluate(() => { const c = [...document.querySelectorAll('i.bt-times')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.y > 30 && r.y < 170 && r.x > 400 && r.x < 1400).sort((a, b) => a.y - b.y)[0]; return c && { x: c.x + c.width / 2, y: c.y + c.height / 2 }; });
+    if (x) { await page.mouse.click(x.x, x.y); await wait(700); }
+  };
+
   // ---- 위젯 식별 -----------------------------------------------------------------------------
   // 위젯 ID 는 바깥 요소(w2026…)로 통일한다. 안쪽 요소는 text_w2026…, img_w2026… 형태다.
   const outerId = (id) => 'w' + String(id).replace(/^(?:[a-z]+_)?w/, '');
@@ -31,9 +40,9 @@ async page => {
   const remember = (ids) => page.evaluate((a) => { window.__kitCreated = [...new Set([...(window.__kitCreated || []), ...a])]; }, ids);
   const isMine = (id) => page.evaluate((id) => (window.__kitCreated || []).includes(id), outerId(id));
 
-  // 위젯(text_w…)을 포함 문구로 찾는다. 첫 섹션(헤더형 영역)의 위젯은 제외한다.
+  // 위젯(text_w…)을 포함 문구로 찾는다. 반복(헤더·푸터 등 공통) 섹션의 위젯은 제외한다.
   const widgetBoxes = (find) => page.evaluate((find) => {
-    const isShared = (e) => !!e.closest('.section_first');
+    const isShared = (e) => !!e.closest('.section_wrap[doz_header_repeat=Y], .section_wrap[doz_footer_repeat=Y]'); // 반복(공통) 섹션만 제외한다. 새 페이지의 첫 섹션은 그 페이지의 것이다
     return [...document.querySelectorAll('[id^=text_w]')]
       .filter((e) => e.textContent.includes(find) && !isShared(e))
       .map((e) => {
@@ -121,7 +130,7 @@ async page => {
     return (await outerIds()).filter((id) => !ids0.includes(id));
   };
 
-  if (['edit-text', 'copy-paste', 'delete', 'add-widget', 'set-button', 'set-image', 'gallery-info', 'gallery-set', 'gallery-add'].includes(op.name)) await closePanel();
+  if (['edit-text', 'copy-paste', 'delete', 'add-widget', 'db-rename', 'widget-probe', 'section-menu', 'widget-clip', 'add-block', 'widget-field', 'set-button', 'set-image', 'gallery-info', 'gallery-set', 'gallery-add'].includes(op.name)) await closePanel();
 
   // ---- 텍스트 --------------------------------------------------------------------------------
   if (op.name === 'edit-text') {
@@ -129,9 +138,9 @@ async page => {
     const w = await pick(op.find, op.which);
     await page.mouse.dblclick(w.x, w.y);
     await wait(700);
-    await page.mouse.click(w.x, w.y, { clickCount: 3 });
+    await page.keyboard.press('Control+a'); // 문단이 여러 개여도 전체를 선택한다(3번 클릭은 한 문단만 선택)
     await page.keyboard.type(op.text);
-    await page.mouse.click(1565, 200); // 편집 종료(빈 영역)
+    await page.mouse.click(70, 600); // 편집 종료(왼쪽 여백의 빈 영역. 오른쪽 가장자리에는 섹션 반복 설정 아이콘이 있어 누르면 안 된다)
     await wait(500);
     const now = await widgetBoxes(op.text);
     return { ok: now.length > 0, id: outerId(w.id) };
@@ -156,13 +165,29 @@ async page => {
   }
 
   // ---- 위젯 추가(이미지·버튼·텍스트 등) ------------------------------------------------------
+  const GALLERY_ITEM = 'div.item.ui-state-default[class*="_item_g"]';
+  const openGallery = async (id) => {
+    await openMenuById(id, '갤러리 설정');
+    await menuClick('갤러리 설정');
+    await page.locator(GALLERY_ITEM + ', .prev-add-btn, input._name').filter({ visible: true }).first().waitFor({ timeout: 8000 });
+    const name = await page.locator('input._name').filter({ visible: true }).first().inputValue();
+    return name;
+  };
+  const closeGallery = async () => {
+    // 갤러리 설정창의 X 는 목록 줄 높이에 따라 y 가 달라(빈 갤러리 100, 이미지 있음 71) 둘 다 누른다.
+    for (const y of [71, 100]) {
+      if (!(await page.locator('input._name').filter({ visible: true }).count())) break;
+      await page.mouse.click(1221, y);
+      await wait(700);
+    }
+  };
   if (op.name === 'add-widget') {
     // {type: 'image'|'button'|'text'|'hr', near: 같은 섹션에 있는 위젯의 문구 또는 ID}
     // 패널(+)로 추가하면 위치가 일정하지 않아, 목표 섹션이 아니면 복사→목표 섹션에 붙여넣기→원본 삭제로 옮긴다.
-    const label = { image: '이미지', button: '버튼', text: '텍스트', hr: '가로선', gallery: '갤러리', board: '게시판' }[op.type];
+    const label = op.label || { image: '이미지', button: '버튼', text: '텍스트', hr: '가로선', gallery: '갤러리', board: '게시판' }[op.type];
     // 갤러리·게시판은 사이트 DB 와 연결된다. 복사하면 DB 가 복제될 수 있어 위치를 옮기지 않고 추가된 섹션을 그대로 반환한다.
     const isDb = ['gallery', 'board'].includes(op.type);
-    if (!label) fail(`지원하지 않는 type: ${op.type}`);
+    if (!label) fail(`지원하지 않는 type: ${op.type} (패널의 위젯 이름을 label 로 줄 수 있다)`);
     const anchor = /^w\d/.test(op.near || '') || /^[a-z]+_w\d/.test(op.near || '') ? outerId(op.near) : outerId((await pick(op.near, 'first')).id);
     const anchorSection = await sectionOf(anchor);
     if (!anchorSection) fail(`기준 위젯의 섹션을 찾지 못함: ${op.near}`);
@@ -174,11 +199,12 @@ async page => {
       await page.mouse.move(800, 400);
       await wait(600);
       await page.mouse.click(24, 73);
-      opened = await page.getByPlaceholder('위젯 이름 검색').filter({ visible: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+      // PC 패널은 검색창, 모바일 패널은 위젯 이름('갤러리')으로 열린 것을 확인한다.
+      opened = await page.locator('input[placeholder="위젯 이름 검색"], :text-is("갤러리")').filter({ visible: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
     }
     if (!opened) fail('위젯 패널을 열지 못함');
-    await clickText('디자인·DB 요소');
-    await wait(900);
+    const onMobile = (await currentDevice()) === 'mobile'; // 모바일 패널은 탭 없이 위젯 목록만 있다
+    if (!onMobile) { await clickText('디자인·DB 요소'); await wait(900); }
     await clickText(label);
     await wait(2500);
     const fresh = (await outerIds()).filter((id) => !ids0.includes(id));
@@ -186,7 +212,7 @@ async page => {
     let created = fresh[0];
     await remember([created]);
     let moved = false;
-    if (!isDb && (await sectionOf(created)) !== anchorSection) {
+    if (!isDb && !onMobile && (await sectionOf(created)) !== anchorSection) {
       const copies = await copyPasteById(created, anchor);
       if (copies.length !== 1) fail('옮기기 실패: 붙여넣은 위젯이 1개가 아님');
       await remember(copies);
@@ -194,9 +220,21 @@ async page => {
       created = copies[0];
       moved = true;
     }
+    let dbName;
+    if (op.type === 'gallery') {
+      // 새 갤러리는 즉시 'POC-' 이름으로 바꾼다. 이름은 op.dbName(POC- 로 시작) 또는 자동 생성.
+      dbName = op.dbName || 'POC-갤러리-' + created.slice(1, 15);
+      if (!dbName.startsWith('POC-')) fail('dbName 은 POC- 로 시작해야 한다');
+      const cur = await openGallery(created);
+      if (!/^이름 없는 갤러리#\d+$/.test(cur)) fail('새 갤러리가 아니다: ' + cur);
+      await page.locator('input._name').filter({ visible: true }).first().fill(dbName);
+      await page.keyboard.press('Tab');
+      await wait(800);
+      await closeGallery();
+    }
     const landed = await sectionOf(created);
     const firstSection = await page.evaluate((id) => { const s = document.getElementById(id).closest('.section_wrap'); return !!(s && s.className.includes('section_first')); }, created);
-    return { ok: isDb ? true : landed === anchorSection, created, section: landed, wanted: anchorSection, firstSection, moved };
+    return { ok: isDb || onMobile ? true : landed === anchorSection, dbName, created, section: landed, wanted: anchorSection, firstSection, moved };
   }
 
   // ---- 버튼 ----------------------------------------------------------------------------------
@@ -257,29 +295,274 @@ async page => {
     return { opened: true, id, replaced: !empty };
   }
 
+  if (op.name === 'widget-probe') {
+    // {id}: 위젯 우클릭 메뉴 항목과 첫 설정 창의 라벨을 읽는다(읽기 전용, 설정창은 닫는다).
+    const id = outerId(op.id);
+    await closePanel();
+    await rightClick(await boxById(id));
+    await wait(600);
+    const menu = await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() === '위젯 복사' && e.getBoundingClientRect().width > 0);
+      let c = leaf;
+      for (let i = 0; i < 6 && c && c.innerText.split('\n').filter((x) => x.trim()).length < 5; i++) c = c.parentElement;
+      return c ? c.innerText.split('\n').map((x) => x.trim()).filter(Boolean) : [];
+    });
+    const first = menu.find((t) => /^.+ 설정$/.test(t));
+    // 설정 패널은 Shadow DOM 안에 있어 body.innerText 로는 안 보인다. 그림자 루트를 따라 보이는 글자를 모은다.
+    const collect = () => page.evaluate(() => {
+      const out = new Set();
+      const walk = (root) => {
+        for (const e of root.querySelectorAll('*')) {
+          if (e.shadowRoot) walk(e.shadowRoot);
+          if (e.children.length === 0 && e.getBoundingClientRect().width > 0) {
+            const t = e.textContent.replace(/s+/g, ' ').trim();
+            if (t && t.length < 60) out.add(t);
+          }
+        }
+      };
+      walk(document);
+      return [...out];
+    });
+    // 설정 창의 입력값(이름 칸 등). 값이 있는 텍스트 입력과 선택 상자만 모은다.
+    const deepFields = () => page.evaluate(() => {
+      const out = [];
+      const walk = (root) => {
+        for (const e of root.querySelectorAll('*')) {
+          if (e.shadowRoot) walk(e.shadowRoot);
+          if (e.getBoundingClientRect().width <= 0) continue;
+          if (e.tagName === 'INPUT' && e.type === 'text' && e.value) out.push((String(e.className).split(' ').find((c) => c.startsWith('_')) || 'input') + '=' + e.value.slice(0, 40));
+          if (e.tagName === 'SELECT' && /^_/.test(String(e.className).split(' ').pop())) out.push(String(e.className).split(' ').pop() + '(select)=' + e.value.slice(0, 30));
+        }
+      };
+      walk(document);
+      return out;
+    });
+    let panel = null;
+    let fields = null;
+    if (first) {
+      const base = new Set(await collect());
+      await menuClick(first);
+      await wait(1800);
+      panel = (await collect()).filter((t) => !base.has(t)).slice(0, 120);
+      fields = await deepFields();
+      await closeModal();
+      await page.keyboard.press('Escape');
+      await wait(300);
+    }
+    await page.mouse.click(70, 600); // 열린 메뉴·창 닫기(왼쪽 여백의 빈 영역)
+    await wait(400);
+    return { ok: true, id, menu, first, panel, fields };
+  }
+
+  if (op.name === 'db-rename') {
+    // {id, name:'POC-…'}: 새로 만든 DB 위젯(캘린더·입력폼·예약 등)의 연동 DB 이름을 POC- 로 바꾼다. 이름이 '이름 없는 …#N' 인 새 DB 만 바꾼다.
+    if (!/^POC-/.test(op.name_new || op.to || '')) fail('name_new 는 POC- 로 시작해야 한다');
+    const newName = op.name_new || op.to;
+    const id = outerId(op.id);
+    await closePanel();
+    await rightClick(await boxById(id));
+    const items = await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() === '위젯 복사' && e.getBoundingClientRect().width > 0);
+      let c = leaf;
+      for (let i = 0; i < 6 && c && c.innerText.split(String.fromCharCode(10)).filter((x) => x.trim()).length < 5; i++) c = c.parentElement;
+      return c ? c.innerText.split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean) : [];
+    });
+    const first = items.find((t) => /^.+ 설정$/.test(t));
+    if (!first) fail('설정 메뉴를 찾지 못함: ' + items.join('|'));
+    await menuClick(first);
+    await wait(2000);
+    const input = page.locator('input[class*="_name"]').filter({ visible: true }).first();
+    const cur = await input.inputValue().catch(() => null);
+    if (cur == null) fail('이름 입력칸을 찾지 못함');
+    if (!/^이름 없는 .+#\d+$/.test(cur)) fail('새 DB 가 아니라서 이름을 바꾸지 않는다: ' + cur);
+    await input.fill(newName);
+    await page.keyboard.press('Tab');
+    await wait(1000);
+    const after = await input.inputValue();
+    await closeModal();
+    await page.mouse.click(70, 600);
+    await wait(500);
+    return { ok: after === newName, id, before: cur, after };
+  }
+
+  if (op.name === 'section-menu') {
+    // {id:'s…', action:'copy'|'paste'|'delete'|'up'|'down'|'empty'|'mobile-add'}: mobile-add 는 모바일 화면에서 PC 섹션을 우클릭해 그 뒤에 모바일 전용 섹션을 추가한다. 섹션 우클릭 메뉴. '섹션 반복'(모든 페이지에 적용)은 지원하지 않는다.
+    // delete 는 이 세션에서 만든 섹션만 허용한다(remember 로 기록된 섹션). 반복(헤더·푸터) 섹션은 거부한다.
+    const label = { copy: '섹션 복사', paste: '섹션 붙여넣기', delete: '섹션 삭제', up: '위로 이동', down: '아래로 이동', empty: '빈 섹션추가', 'mobile-add': '모바일 전용 섹션추가' }[op.action];
+    if (!label) fail('action 은 copy|paste|delete|up|down|empty|mobile-add');
+    await closePanel();
+    const info = await page.evaluate((id) => { const e = document.getElementById(id); return e && { repeat: e.getAttribute('doz_header_repeat') === 'Y' || e.getAttribute('doz_footer_repeat') === 'Y' }; }, op.id);
+    if (!info) fail('섹션 없음: ' + op.id);
+    if (info.repeat) fail('반복(공통) 섹션은 다른 페이지에도 적용되므로 건드리지 않는다');
+    if (op.action === 'delete' && !(await page.evaluate((id) => (window.__kitCreated || []).includes(id), op.id))) fail('삭제는 이 세션에서 만든 섹션만 허용한다(섹션 ID 가 기록되어 있지 않다)');
+    const before = await page.evaluate(() => [...document.querySelectorAll('.section_wrap')].filter((e) => !e.closest('.hidden-item-wrap')).map((e) => e.id));
+    let opened = false;
+    for (const ax of [null, 634, 1002, 105, 1530, 60, 120]) {
+      const pt = await page.evaluate(({ id, ax }) => { const e = document.getElementById(id); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: ax == null ? r.x + 30 : ax, y: r.y + Math.min(r.height / 2, 200) }; }, { id: op.id, ax });
+      await wait(500);
+      await page.mouse.move(pt.x, pt.y);
+      await wait(300);
+      await page.mouse.click(pt.x, pt.y, { button: 'right' });
+      await wait(700);
+      if (await menuVisible('섹션 붙여넣기')) { opened = true; break; }
+      await page.keyboard.press('Escape');
+    }
+    if (!opened) fail('섹션 메뉴를 열지 못함');
+    await menuClick(label);
+    await wait(700);
+    if (op.action === 'delete') { await menuClick('확인'); await wait(1500); }
+    await wait(1200);
+    const after = await page.evaluate(() => [...document.querySelectorAll('.section_wrap')].filter((e) => !e.closest('.hidden-item-wrap')).map((e) => e.id));
+    const added = after.filter((id) => !before.includes(id));
+    if (added.length) await remember(added);
+    return { ok: true, action: op.action, added, removed: before.filter((id) => !after.includes(id)) };
+  }
+
+  if (op.name === 'add-block') {
+    // {tab:'슬라이드', card:'풀 배너 슬라이드', near:'같은 화면의 위젯 문구 또는 ID'}: 위젯 패널 > 콘텐츠(완성형 블록) 탭의 카드를 추가한다.
+    // 탭: 레이아웃 | 프로모션 | 슬라이드 | 메뉴 | 텍스트카드 | 히어로. 블록은 커스텀 위젯 하나로 들어간다(DB 없음).
+    const card = op.card;
+    const tab = op.tab;
+    if (!card || !tab) fail('tab 과 card(카드 이름)가 필요하다');
+    await closePanel();
+    const anchor = /^w\d/.test(op.near || '') || /^[a-z]+_w\d/.test(op.near || '') ? outerId(op.near) : outerId((await pick(op.near, 'first')).id);
+    const ids0 = await outerIds();
+    await boxById(anchor);
+    let opened = false;
+    for (let i = 0; i < 3 && !opened; i++) {
+      await page.mouse.move(800, 400);
+      await wait(600);
+      await page.mouse.click(24, 73);
+      opened = await page.locator('input[placeholder="위젯 이름 검색"]').filter({ visible: true }).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+    }
+    if (!opened) fail('위젯 패널을 열지 못함(PC 화면에서만 쓴다)');
+    // 왼쪽 목록의 '콘텐츠' 항목(검색창 아래, x<520)을 누른다.
+    const side = page.getByText(/^콘텐츠/).filter({ visible: true });
+    let clicked = false;
+    for (const el of await side.all()) {
+      const b = await el.boundingBox();
+      if (b && b.x < 520 && b.y > 250) { await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); clicked = true; break; }
+    }
+    if (!clicked) fail("패널의 '콘텐츠' 항목을 찾지 못함");
+    const tabEl = page.getByText(tab, { exact: true }).filter({ visible: true }).first();
+    await tabEl.waitFor({ timeout: 8000 }).catch(() => fail('콘텐츠 탭 없음: ' + tab));
+    const tb = await tabEl.boundingBox();
+    if (!tb) fail('콘텐츠 탭 없음: ' + tab);
+    await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2);
+    await wait(1500);
+    const label = page.getByText(card, { exact: true }).filter({ visible: true }).first();
+    await label.scrollIntoViewIfNeeded().catch(() => {});
+    await wait(500);
+    const lb = await label.boundingBox();
+    if (!lb) fail('카드 없음: ' + card + ' (탭 ' + tab + ')');
+    // 카드 이름은 썸네일 바로 아래에 있다. 썸네일 가운데를 누른다.
+    await page.mouse.click(lb.x + 120, lb.y - 90);
+    await wait(3000);
+    const fresh = (await outerIds()).filter((id) => !ids0.includes(id));
+    if (fresh.length < 1) fail('새 블록이 생기지 않음');
+    await remember(fresh);
+    return { ok: true, created: fresh.length === 1 ? fresh[0] : fresh, section: await sectionOf(fresh[0]) };
+  }
+
+  if (op.name === 'widget-field') {
+    // {id:'w…', fields:[{label:'모바일 높이', value:'500'}, …]}: 위젯 설정 패널(Shadow DOM)에서 라벨 옆 입력칸에 값을 넣고 Tab 으로 확정한다.
+    // 설정 패널을 여는 우클릭 메뉴의 첫 "<이름> 설정" 항목을 쓴다. 입력칸이 아닌 항목(토글·버튼)은 지원하지 않는다.
+    const id = outerId(op.id);
+    await closePanel();
+    await rightClick(await boxById(id));
+    const items = await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() === '위젯 복사' && e.getBoundingClientRect().width > 0);
+      let c = leaf;
+      for (let i = 0; i < 6 && c && c.innerText.split(String.fromCharCode(10)).filter((x) => x.trim()).length < 5; i++) c = c.parentElement;
+      return c ? c.innerText.split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean) : [];
+    });
+    const first = items.find((t) => /^.+ 설정$/.test(t));
+    if (!first) fail('설정 메뉴를 찾지 못함');
+    await menuClick(first);
+    await wait(1800);
+    const done = [];
+    for (const fld of op.fields || []) {
+      const pos = await page.evaluate((label) => {
+        const walk = (root, out) => {
+          for (const e of root.querySelectorAll('*')) {
+            if (e.shadowRoot) walk(e.shadowRoot, out);
+            out.push(e);
+          }
+          return out;
+        };
+        const all = walk(document, []);
+        const isVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        const lab = all.find((e) => e.children.length === 0 && e.textContent.trim() === label && isVis(e));
+        if (!lab) return null;
+        const lr = lab.getBoundingClientRect();
+        // 라벨 아래(또는 같은 줄 오른쪽)에서 가장 가까운 보이는 텍스트 입력칸
+        const inputs = all.filter((e) => e.tagName === 'INPUT' && ['text', 'number', 'tel', ''].includes(e.type) && isVis(e));
+        const near = inputs.map((e) => { const r = e.getBoundingClientRect(); return { e, r, d: (r.y >= lr.y - 8 ? Math.abs(r.y - lr.y) : 9999) + Math.abs(r.x - lr.x) / 4 }; }).sort((a, b) => a.d - b.d)[0];
+        if (!near || near.d > 160) return null;
+        near.e.scrollIntoView({ block: 'center' });
+        const r = near.e.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }, fld.label);
+      if (!pos) fail('입력칸을 찾지 못함: ' + fld.label);
+      await page.mouse.click(pos.x, pos.y);
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type(String(fld.value));
+      await page.keyboard.press('Tab');
+      await wait(700);
+      done.push(fld.label);
+    }
+    await closeModal();
+    await page.mouse.click(70, 600);
+    await wait(500);
+    return { ok: true, id, set: done };
+  }
+
+  if (op.name === 'widget-clip') {
+    // {id:'w…', action:'copy'|'paste'}: 위젯 복사/붙여넣기를 따로 한다(화면을 바꿔 PC→모바일 복사에 쓴다). paste 는 id 위젯이 있는 섹션 끝에 붙는다.
+    if (!['copy', 'paste'].includes(op.action)) fail('action 은 copy|paste');
+    await closePanel();
+    const id = outerId(op.id);
+    const ids0 = await outerIds();
+    const label = op.action === 'copy' ? '위젯 복사' : '위젯 붙여넣기';
+    await openMenuById(id, label);
+    await menuClick(label);
+    await wait(1800);
+    const added = (await outerIds()).filter((x) => !ids0.includes(x));
+    if (added.length) await remember(added);
+    return { ok: true, action: op.action, added };
+  }
+
   // ---- 갤러리(사이트 DB 와 연결됨) ----------------------------------------------------------
   // 갤러리 위젯의 이미지는 사이트 갤러리 DB 에 저장되고, 디자인을 게시하기 전에도 서버에 즉시 반영된다.
-  // 기존 갤러리에 연결된 위젯을 고르지 않도록, 연동 이름이 '이름 없는 갤러리#N'(새로 만든 것)이거나
-  // POC- 로 시작할 때만 변경 동작을 허용한다.
-  const GALLERY_ITEM = 'div.item.ui-state-default[class*="_item_g"]';
-  const openGallery = async (id) => {
-    await openMenuById(id, '갤러리 설정');
-    await menuClick('갤러리 설정');
-    await page.locator(GALLERY_ITEM + ', .prev-add-btn').first().waitFor({ timeout: 8000 });
-    const name = await page.locator('input._name').filter({ visible: true }).first().inputValue();
-    return name;
-  };
-  const closeGallery = async () => {
-    // 갤러리 설정창의 X 는 목록 줄 높이에 따라 y 가 달라(빈 갤러리 100, 이미지 있음 71) 둘 다 누른다.
-    for (const y of [71, 100]) {
-      if (!(await page.locator('input._name').filter({ visible: true }).count())) break;
-      await page.mouse.click(1221, y);
-      await wait(700);
+  // DB 이름 접두어가 변경 권한이다. 'POC-': 테스트용(이 도구가 만들고 자유롭게 변경). 'AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
+  // (변경이 곧 라이브 반영이고 되돌릴 수 없다. 사용자의 명시적 승인을 받은 변경에만 인자 live:true 를 넣는다). 그 밖의 이름은 읽기만 한다.
+  // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 'AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
+  const guardGallery = (name, renaming = false) => {
+    if (/^POC-/.test(name)) return;
+    if (/^AI-/.test(name)) {
+      if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
+      return;
     }
+    if (renaming && op.adopt === true && /^AI-/.test(op.name_new || '')) return; // 사용자 승인 뒤 이름만 바꿔 AI- 를 붙인다
+    if (renaming && /^이름 없는 갤러리#\d+$/.test(name)) return;
+    fail(`안전장치: 갤러리 '${name}' 는 POC- 또는 AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 AI- 를 붙인다)`);
   };
-  const guardGallery = (name) => {
-    if (!/^(이름 없는 갤러리#d+|POC-)/.test(name)) fail(`안전장치: 갤러리 '${name}' 는 이 도구가 만든 것이 아닌 것 같아 변경하지 않는다`);
-  };
+
+  if (op.name === 'gallery-link') {
+    // {id, to: 연동할 갤러리 이름(정확히)}: 위젯이 읽는 갤러리를 바꾼다. PC·모바일 위젯이 같은 DB 를 읽게 할 때 쓴다.
+    // DB 자체는 바꾸지 않지만 위젯이 보여 주는 내용이 바뀌므로, 지금 연동이 새로 만든 갤러리(이름 없는 갤러리#N, POC-)인 위젯만 허용한다.
+    const id = outerId(op.id);
+    const name = await openGallery(id);
+    guardGallery(name);
+    const names = await page.locator('select._gallery_list option').allTextContents();
+    if (!names.map((n) => n.trim()).includes(op.to)) fail('연동 목록에 없음: ' + op.to + ' (목록: ' + names.map((n) => n.trim()).join(' | ') + ')');
+    await page.locator('select._gallery_list').selectOption({ label: op.to });
+    await wait(2500);
+    await closeGallery();
+    const after = await openGallery(id);
+    await closeGallery();
+    return { ok: after === op.to, id, before: name, after };
+  }
 
   if (op.name === 'gallery-info') {
     // {id}: 연동 갤러리 이름과 이미지 개수를 읽는다(변경 없음).
@@ -287,7 +570,7 @@ async page => {
     const name = await openGallery(id);
     const items = await page.locator(GALLERY_ITEM).count();
     await closeGallery();
-    return { ok: true, id, name, items, safeToEdit: /^(이름 없는 갤러리#d+|POC-)/.test(name) };
+    return { ok: true, id, name, items, safeToEdit: /^POC-/.test(name), kind: /^POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
@@ -295,7 +578,9 @@ async page => {
     // index 는 0부터이며 화면 목록 순서다. 새 이미지는 목록 맨 앞에 들어간다. 삭제는 큰 번호부터 처리한다.
     const id = outerId(op.id);
     const name = await openGallery(id);
-    guardGallery(name);
+    const renameOnly = op.name_new != null && !(op.replace || op.remove || op.title != null || op.body != null);
+    if (op.adopt === true && !renameOnly) fail('adopt 는 이름 바꾸기(name_new)만 한다');
+    guardGallery(name, renameOnly);
     const sel = page.locator(GALLERY_ITEM);
     const before = await sel.count();
     const done = {};
@@ -360,7 +645,7 @@ async page => {
   }
 
   if (op.name === 'page-settings') {
-    // {title: 트리에서 보이는 메뉴명, set?: {page_title, description, hidden, noindex, ...}}  set 이 없으면 읽기만 한다.
+    // {title: 트리에서 보이는 메뉴명, set?: {name, hover_name, url, page_title, description, og_image, og_image_remove, 옵션 키들}}  set 이 없으면 읽기만 한다.
     const treeOpen = await panelOpen();
     if (!treeOpen) { await page.mouse.click(24, 23); await wait(900); }
     const findTreeItem = async () => {
@@ -403,10 +688,17 @@ async page => {
     const checkbox = (key) => page.locator('#cocoaModal label').filter({ hasText: new RegExp('^\\s*' + LABELS[key] + '\\s*$') }).locator('input[type=checkbox]').first();
     const read = () => page.evaluate(() => {
       const val = (c) => (document.querySelector('#cocoaModal input.' + c) || {}).value;
-      return { name: val('_name'), url: val('_url'), page_title: val('_page_title'), description: val('_description') };
+      const noImg = document.querySelector('#cocoaModal ._represent_img .no-image');
+      const linkInput = [...document.querySelectorAll('#cocoaModal input.dz-form-control')].find((e) => e.getBoundingClientRect().width > 0 && !e.className.includes('width-2') && !/_/.test(e.className.replace('dz-form-control', '')) && e.closest('.form-group') && /메뉴 링크/.test(e.closest('.form-group').innerText));
+      return { name: val('_name'), hover_name: val('_sub_name'), url: val('_url'), page_title: val('_page_title'), description: val('_description'), og_image: !!noImg && noImg.style.display === 'none', link: linkInput ? linkInput.value : null, permission: val('_permission_type') };
     }).then(async (base) => { const options = {}; for (const key of checks) options[key] = await checkbox(key).isChecked().catch(() => null); return { ...base, options }; });
     const before = await read();
     if (op.set) {
+      if (op.set.name != null) { await page.locator('#cocoaModal input._name').fill(op.set.name); await page.keyboard.press('Tab'); }
+      if (op.set.hover_name != null) { await page.locator('#cocoaModal input._sub_name').fill(op.set.hover_name); await page.keyboard.press('Tab'); }
+      if (op.set.url != null) { await page.locator('#cocoaModal input._url').fill(op.set.url); await page.keyboard.press('Tab'); }
+      if (op.set.og_image_remove) { await page.locator('#cocoaModal ._delete_represent_img').dispatchEvent('click'); await wait(1000); } // 삭제 버튼은 마우스를 올려야 보이므로 이벤트로 누른다
+      if (op.set.og_image) { await page.locator('#cocoaModal ._upload_represent_img input[type=file]').setInputFiles(op.set.og_image); await wait(3500); }
       if (op.set.page_title != null) { await page.locator('#cocoaModal input._page_title').fill(op.set.page_title); await page.keyboard.press('Tab'); }
       if (op.set.description != null) { await page.locator('#cocoaModal input._description').fill(op.set.description); await page.keyboard.press('Tab'); }
       for (const [i, key] of checks.entries()) {
@@ -423,8 +715,7 @@ async page => {
       }
     }
     const after = await read();
-    await page.mouse.click(1046, 54); // 닫기
-    await wait(800);
+    if (!op.keep) { await page.mouse.click(1046, 54); await wait(800); } // keep:true 면 설정창을 열어 둔다(화면 확인용)
     return { ok: true, before, after: op.set ? after : undefined, checkOrder: checks };
   }
 
@@ -462,6 +753,103 @@ async page => {
       if (b && b.y < 48 && b.x > 500 && b.x < 1100) shown = true;
     }
     return { ok: shown, matches: hits.length };
+  }
+
+  // ---- PC / 모바일 화면 ----------------------------------------------------------------------
+  // PC와 모바일은 서로 다른 디자인이다. body 클래스(device_type_pc | device_type_m)가 현재 편집 화면이다.
+
+  // {mode:'pc'|'mobile'}: 상단 가운데 기기 드롭다운으로 편집 화면을 바꾼다. 보기 전환일 뿐 사이트를 바꾸지 않는다.
+  if (op.name === 'device') {
+    if (!['pc', 'mobile'].includes(op.mode)) fail('mode 는 pc 또는 mobile');
+    if ((await currentDevice()) !== op.mode) {
+      for (let i = 0; i < 3 && (await currentDevice()) !== op.mode; i++) {
+        await page.evaluate(() => window.scrollTo(0, 0)); // 기기 드롭다운은 캔버스 맨 위에 있다
+        await wait(500);
+        await page.mouse.move(800, 400);
+        await wait(300);
+        await page.mouse.click(798, 75);
+        await wait(700);
+        const label = op.mode === 'pc' ? 'PC' : '모바일';
+        for (const el of await page.getByText(label, { exact: true }).filter({ visible: true }).all()) {
+          const b = await el.boundingBox();
+          if (b && b.y > 90 && b.y < 200 && b.x > 700 && b.x < 1000) { await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); break; }
+        }
+        await wait(1800);
+      }
+    }
+    const device = await currentDevice();
+    return { ok: device === op.mode, device };
+  }
+
+  // 현재 페이지의 섹션을 PC/모바일 관점으로 읽는다. 읽기 전용.
+  //   kind: pc(PC 섹션) | mobile-only(모바일 전용) · mobileHidden: PC 섹션을 모바일에서 숨겼는가
+  //   shownOnPc / shownOnMobile: 각 화면에서 실제로 보이는가 · widgets: 종류별 개수(widgets:true 면 [{id, type}])
+  if (op.name === 'device-info') {
+    const info = await page.evaluate(() => {
+      return [...document.querySelectorAll('.section_wrap')].filter((s) => !s.closest('.hidden-item-wrap')).map((s, i) => {
+        const mobileOnly = s.getAttribute('doz_mobile_section') === 'Y';
+        const hidden = s.getAttribute('doz_mobile_hide') === 'Y';
+        const widgets = [...s.querySelectorAll('[doz_type=widget]')].map((w) => ({ id: w.id, type: [...new Set([...w.querySelectorAll('[id]')].map((e) => e.id.replace(/_w\d.*/, '')).filter((t) => /^[a-z0-9]+$/.test(t)))][0] || '?', ...(w.querySelector('[id^=text_w]') ? { text: ([...w.querySelectorAll('[id^=text_w]')].find((e) => e.getBoundingClientRect().width > 0) || w.querySelector('[id^=text_w]')).textContent.replace(/\s+/g, ' ').trim().slice(0, 40) } : {}) }));
+        return { index: i, id: s.id, kind: mobileOnly ? 'mobile-only' : 'pc', mobileHidden: mobileOnly ? false : hidden, shownOnPc: !mobileOnly, shownOnMobile: mobileOnly || !hidden, first: s.classList.contains('_section_first'), repeat: s.getAttribute('doz_header_repeat') === 'Y' || s.getAttribute('doz_footer_repeat') === 'Y', widgets };
+      });
+    });
+    // 기본은 위젯 종류별 개수만, widgets:true 면 ID 목록까지(출력량 절약).
+    if (!op.widgets) for (const s of info) { s.widgets = s.widgets.reduce((m, w) => ((m[w.type] = (m[w.type] || 0) + 1), m), {}); }
+    return { ok: true, device: await currentDevice(), sections: info };
+  }
+
+  // {id:'s…', hide:true|false}: PC 섹션을 모바일에서 숨기거나 되살린다(모바일 화면의 눈 아이콘). 모바일 전용 섹션과 반복(공통) 섹션은 거부한다.
+  if (op.name === 'mobile-hide') {
+    if ((await currentDevice()) !== 'mobile') fail('모바일 화면에서만 쓴다(device mobile)');
+    const sec = await page.evaluate((id) => { const s = document.getElementById(id); return s && { mobileOnly: s.getAttribute('doz_mobile_section') === 'Y', repeat: s.getAttribute('doz_header_repeat') === 'Y' || s.getAttribute('doz_footer_repeat') === 'Y', hidden: s.getAttribute('doz_mobile_hide') === 'Y' }; }, op.id);
+    if (!sec) fail('섹션 없음: ' + op.id);
+    if (sec.mobileOnly) fail('모바일 전용 섹션은 숨김 대상이 아니다');
+    if (sec.repeat) fail('반복(공통) 섹션은 다른 페이지에도 적용되므로 건드리지 않는다');
+    const want = op.hide !== false;
+    if (sec.hidden !== want && want) {
+      await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), op.id);
+      await wait(600);
+      const b = await page.evaluate((id) => { const r = document.querySelector('#' + id + ' .section_eye_btn').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, op.id);
+      await page.mouse.move(b.x, b.y);
+      await wait(300);
+      await page.mouse.click(b.x, b.y);
+      await wait(1200);
+    } else if (sec.hidden !== want) {
+      // 숨긴 섹션은 높이 0으로 접히고 눈 아이콘이 사라진다. 이웃한 보이는 섹션 경계에 숫자 배지(._hidden_grid_group)가 생기고,
+      // 배지를 누르면 '복원할 위젯 선택' 패널에 숨긴 섹션 썸네일이 DOM 순서로 나온다. 대상의 순번 썸네일을 눌러 복원한다.
+      await page.evaluate(() => { const c = document.querySelector('.hidden-item-wrap.show_slide ._close'); if (c) c.click(); });
+      await wait(600);
+      const plan = await page.evaluate((id) => {
+        const secs = [...document.querySelectorAll('.section_wrap')].filter((e) => !e.closest('.hidden-item-wrap'));
+        const hid = (e) => e.getAttribute('doz_mobile_hide') === 'Y' && e.getAttribute('doz_mobile_section') !== 'Y';
+        const i = secs.findIndex((e) => e.id === id);
+        let rank = 0, j = i - 1;
+        while (j >= 0 && hid(secs[j])) { rank++; j--; }
+        const prev = j >= 0 ? secs[j] : null;
+        const next = secs.slice(i + 1).find((e) => !hid(e));
+        const anchor = prev || next;
+        if (anchor) anchor.scrollIntoView({ block: 'center' });
+        const ar = anchor && anchor.getBoundingClientRect();
+        return { rank, y: ar ? (prev ? ar.bottom : ar.top) : null };
+      }, op.id);
+      await wait(700);
+      const badges = await page.evaluate(() => [...document.querySelectorAll('._hidden_grid_group')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+      if (!badges.length || plan.y == null) fail('복원 배지를 찾지 못함');
+      const bd = badges.sort((a, b) => Math.abs(a.y - plan.y) - Math.abs(b.y - plan.y))[0];
+      await page.mouse.click(bd.x, bd.y);
+      await wait(1200);
+      await page.locator('.hidden-item-wrap.show_slide').waitFor({ timeout: 3000 }).catch(() => fail('복원 패널이 열리지 않음'));
+      await page.locator('.hidden-item-wrap.show_slide li._hidden_item').first().waitFor({ timeout: 4000 }).catch(() => fail('복원 썸네일이 없음'));
+      const items = await page.evaluate(() => [...document.querySelectorAll('.hidden-item-wrap li._hidden_item')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+      const pick = items[plan.rank];
+      if (!pick) fail('복원 썸네일을 찾지 못함 items=' + items.length + ' rank=' + plan.rank);
+      await page.mouse.click(pick.x, pick.y);
+      await wait(1500);
+      await page.evaluate(() => { const c = document.querySelector('.hidden-item-wrap.show_slide ._close'); if (c) c.click(); });
+      await wait(500);
+    }
+    const hidden = await page.evaluate((id) => document.getElementById(id).getAttribute('doz_mobile_hide') === 'Y', op.id);
+    return { ok: hidden === want, id: op.id, mobileHidden: hidden };
   }
 
   fail(`알 수 없는 op: ${op.name}`);
