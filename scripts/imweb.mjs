@@ -53,7 +53,7 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
 } else if (op.name.startsWith('board-')) {
   // 게시판 글은 사이트 미리보기 탭에서 한다. 새 탭을 열고 끝나면 닫아 편집기 탭으로 돌아온다.
   if (!op.url) { console.error('board-* 에는 url(미리보기 주소)이 필요하다'); process.exit(2); }
-  const editorTab = tabs() - 1;
+  if (['board-edit', 'board-delete'].includes(op.name) && !op.idx) { console.error(op.name + ' 에는 idx(글 번호)가 필요하다'); process.exit(2); }
   cli('tab-new', op.url);
   const n = tabs();
   try {
@@ -70,7 +70,7 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
     }
   } finally {
     cli('tab-close', String(n - 1));
-    cli('tab-select', String(Math.min(editorTab, 0)));
+    cli('tab-select', '0'); // 편집기 탭은 항상 0번
   }
 } else if (op.name === 'page-settings') {
   // 메뉴 설정은 트리 항목을 눌러 여므로 편집기가 그 페이지로 이동한다. 끝나면 원래 보던 페이지로 돌아간다.

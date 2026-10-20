@@ -13,6 +13,9 @@ check('훅: playwright 명령에 게시완료 포함 → 차단', hook({ tool_na
 check('훅: --config 우회 → 차단', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli open --config=x.json' } }) === 2);
 check('훅: attach 우회 → 차단', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli attach --cdp=http://localhost:9222' } }) === 2);
 check('훅: 외부 브라우저 도구 입력에 게시완료 → 차단', hook({ tool_name: 'mcp__claude-in-chrome__find', tool_input: { query: T } }) === 2);
+const T2 = '게시' + '하기';
+check('훅: 게시하기 대상 → 차단', hook({ tool_name: 'Bash', tool_input: { command: `npx playwright-cli click "${T2}"` } }) === 2);
+check('훅: 일반 영어 단어 publish → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot # publish notes' } }) === 0);
 check('훅: 일반 snapshot → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot' } }) === 0);
 
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());

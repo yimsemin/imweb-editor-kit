@@ -4,7 +4,7 @@
 
 - **의도**: 기존 아임웹 홈페이지(디자인 모드)를 AI 에이전트가 자연어 요청으로 수정할 때 드는 탐색·스크린샷·토큰을 줄이는 임시 도구. 공식 Playwright CLI와 프로젝트 Skill 중심이며, 아임웹 공식 디자인 편집 API가 생기면 대체한다. 요구사항 원문은 [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md).
 - **사용자**: 아임웹 사이트 운영자(Claude Code 사용). 로그인과 게시는 사용자가 직접 한다.
-- **성공 기준**: 페이지 이동·텍스트 수정·위젯 추가·삭제를 안전하게 완료하고(작업별 3회 이상 재현), 즉흥 브라우저 조작보다 호출 수·스냅샷·출력량이 줄어든다. 결과는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
+- **성공 기준**: 페이지 이동·텍스트·이미지·버튼·갤러리·게시판 편집을 안전하게 완료하고(작업별 3회 이상 재현), 즉흥 브라우저 조작보다 호출 수·스냅샷·출력량이 줄어든다. 결과는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
 - **하지 않을 것**: 자체 MCP 서버, 웹앱, 브라우저 확장, 아임웹 비공개 API 호출, 범용 위젯 엔진, 광범위한 드래그 앤 드롭 자동화.
 
 ## 절대 규칙: 게시완료 금지
@@ -14,6 +14,10 @@
 - 브라우저: [scripts/publish-guard.js](scripts/publish-guard.js)가 모든 페이지에서 게시완료 입력(클릭·키·프로그램 호출)을 차단한다. `.playwright/cli.config.json`이 주입한다.
 - Claude Code: [scripts/guard-hook.mjs](scripts/guard-hook.mjs) 훅이 게시완료 대상 명령과 가드 우회 옵션(`--config`, `attach` 등)을 막고, `.claude/settings.json`이 좌표·스크립트 기반 외부 브라우저 도구와 가드 파일 수정을 거부한다.
 - 가드·훅·설정을 약화하거나 우회하는 변경은 하지 않는다.
+
+## DB 위젯 안전 규칙
+
+갤러리·게시판은 사이트 DB에 저장되고 변경이 디자인 게시 전에도 서버에 즉시 반영되며 외부에 노출될 수 있다. **기존 DB는 읽기만 하고, 새로 만든 비공개 DB(`POC-…` 또는 `이름 없는 …#N`)에서만 변경한다.** 스크립트의 이름 검사는 완벽하지 않으므로 변경 전에 `gallery-info`·`board-info`로 확인한다. 상세는 [docs/WIDGETS.md](docs/WIDGETS.md).
 
 ## 실행과 검증
 

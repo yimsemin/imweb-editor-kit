@@ -1,8 +1,8 @@
-// 아임웹 '게시완료' 클릭 차단용 init script (Playwright CLI가 모든 페이지·프레임에 주입한다).
+// 아임웹 '게시완료'('게시하기') 클릭 차단용 init script (Playwright CLI가 모든 페이지·프레임에 주입한다).
 // 게시완료 버튼은 design-mode-magnet 의 open Shadow DOM 안에 있으므로 composedPath()로 검사한다.
 (() => {
   if (window.__imwebPublishGuard) return;
-  const TEXT = /게시\s*완료/;
+  const TEXT = /게시\s*(완료|하기)/;
   const CLASS = /publishButton/i;
   const state = (window.__imwebPublishGuard = { blocked: 0 });
 

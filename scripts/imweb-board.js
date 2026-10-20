@@ -7,11 +7,6 @@ async page => {
   const wait = (ms) => page.waitForTimeout(ms);
   const fail = (m) => { throw new Error(m); };
 
-  const boardName = () => page.evaluate(() => {
-    // 게시판 위젯 제목 영역(목록 상단)에 게시판 이름이 나온다.
-    const t = document.querySelector('.board_title, .board-title, h1, h2');
-    return t ? t.textContent.trim() : '';
-  });
   const assertOwnBoard = async () => {
     const text = await page.evaluate(() => document.body.innerText);
     if (!/(POC-|이름 없는 게시판#)/.test(text)) fail('안전장치: 이 화면의 게시판이 이 도구가 만든 것인지 확인되지 않는다(POC-… 또는 이름 없는 게시판#N)');

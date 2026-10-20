@@ -12,7 +12,7 @@ Node.js 24와 Chrome이 필요하다.
 
 ```sh
 npm ci
-node scripts/test-guard.mjs   # 8개 항목 PASS면 차단 장치 정상
+node scripts/test-guard.mjs   # 모든 항목 PASS면 차단 장치 정상(npm test와 같다)
 ```
 
 ## 사용
