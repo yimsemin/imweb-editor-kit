@@ -1,9 +1,10 @@
 {
   "name": "imweb-editor-kit",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "description": "아임웹 디자인 모드 편집용 Playwright CLI 보조 스크립트(임시 도구)",
   "scripts": {
-    "test": "node scripts/test-guard.mjs"
+    "test": "node scripts/test-guard.mjs",
+    "check": "node scripts/release-check.mjs"
   },
   "type": "commonjs",
   "devDependencies": {
