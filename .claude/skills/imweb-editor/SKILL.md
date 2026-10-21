@@ -29,7 +29,7 @@ description: 아임웹 디자인 모드(/admin/design)에서 페이지 이동, �
 
 1. `npx playwright-cli open https://<사이트>/admin/design` 실행(이미 열려 있으면 이어서 쓴다). 로그인 화면이면 사용자가 열린 창에서 직접 로그인하도록 요청한다(비밀번호·쿠키를 받거나 저장하지 않는다).
 2. 편집기 팝업(동시 접속 안내, 기능 안내)이 있으면 닫는다.
-3. 이동 중 `beforeunload` 대화상자가 뜨면 `dialog-dismiss`로 머문다.
+3. 이동 중 `beforeunload`("사이트를 나가시겠습니까") 대화상자가 뜨면 기본은 `dialog-dismiss`로 머문다. 의도한 사이트 전환(`site-switch`)에서만 위젯이 편집 상태가 아닌 것을 확인하고 수락한다([GLOBAL-SITES.md](../../../docs/GLOBAL-SITES.md#언어-사이트로-가기)).
 
 ## PC와 모바일은 별개 디자인이다
 
@@ -55,7 +55,8 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | 페이지 비공개(백업·작업용) | `docs/PAGE-SETTINGS.md` "페이지 비공개": 접근 권한을 '모든 사용자'가 아닌 그룹으로(기본 '로그인 사용자', 사용자에게 확인), URL을 임의의 긴 값으로, 메뉴 숨김·검색 차단. 숫자 URL은 추측 접속에 취약하다. |
 | 페이지 추가 | 새 페이지 만들기는 `docs/WIDGETS.md` "페이지 속성". 테스트 페이지는 `POC-` 이름에 메뉴 숨김. |
 | 운영 중인 페이지를 새 자료로 크게 바꾸기 | `docs/PAGE-REDESIGN.md` 순서대로: 자료·공개 범위 확인 → 복제 백업(`… 구버전`, 숨김·검색 차단) → 섹션 제작 → 모바일 맞춤 → 미리보기·SEO 확인. 옛 섹션 삭제와 게시는 사용자가 한다(맡긴 경우 제외). |
-| 다른 언어 사이트(글로벌) 페이지를 기준 언어에 맞추기 | `docs/GLOBAL-SITES.md`: 왼쪽 위 사이트 선택으로 언어 사이트 이동(로그인 따로) → 기준 언어 위젯 HTML을 읽어 번역 → 복제 백업(갤러리 `restore`) → `edit-html`로 섹션 재구성 → SEO·푸터 문구 번역. 사이트 간 복사는 안 된다. 고유명사는 공식 표기를 검색해 확인한다. |
+| 다른 언어 사이트(글로벌) 페이지를 기준 언어에 맞추기 | `docs/GLOBAL-SITES.md`: `site-switch`로 언어 사이트 이동(로그인 화면이 뜨면 사용자가) → 기준 언어 위젯 HTML을 읽어 번역 → 복제 백업(갤러리 `restore`) → `edit-html`로 섹션 재구성 → SEO·푸터 문구 번역. 사이트 간 복사는 안 된다. 고유명사는 공식 표기를 검색해 확인한다. |
+| 같은 사진·문구를 여러 곳(언어 사이트, PC·모바일)에서 바꾸기 | `find-widget`으로 그 사진·문구가 든 위젯을 모두 찾는다(PC 섹션·모바일 전용 섹션·갤러리를 `kind`·`type`으로 구분). 갤러리면 `gallery-info`의 `titles`로 번호를 정해 `gallery-set`(DB 규칙 적용), 텍스트 위젯 표 안의 사진이면 `edit-html`의 `replace`로 주소만 바꾼다. 모바일 전용 위젯은 모바일 화면에서 바꾼다. 다른 사이트에 올린 이미지의 CDN 주소는 그대로 쓸 수 있다. |
 | 사례·포트폴리오 목록(사진+장소+설명) | 사진이 6장 안팎이면 카드 이미지를 이미지 위젯으로, 많으면 갤러리 DB(`docs/WIDGETS.md` "갤러리 표시 방식과 포트폴리오형 구성"). 빈 섹션 + `add-widget section` → 마지막 항목부터 `gallery-add`·`gallery-set` → `gallery-info design`으로 표시 방식 → 우측 상단 '미리보기' 새 탭으로 실제 모습 확인. 코드 에디터는 쓰지 않는다 |
 | 처음 보는 위젯 | `POC-` 복제 페이지에서 `add-widget`(label) → `widget-probe`로 설정 항목 읽기 → 삭제. 새 DB가 생기면 `db-rename`으로 `POC-`를 붙인다. 알림창("한 페이지에 하나만", "활성화해주세요")이 뜨면 `dialog-dismiss`. |
 
@@ -83,12 +84,13 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 
 | 영역 | 동작 |
 | --- | --- |
-| 이동·텍스트 | `goto-page`, `edit-text`(위젯 전체 교체), `edit-para`(문단 하나만 교체, 스타일 유지), `edit-html`(텍스트 위젯에 표·이미지 HTML 통째로 넣기) |
+| 이동·텍스트 | `goto-page`, `edit-text`(위젯 전체 교체), `edit-para`(문단 하나만 교체, 스타일 유지), `edit-html`(텍스트 위젯에 표·이미지 HTML 통째로 넣기, `replace`로 문자열만 치환) |
+| 찾기·사이트 | `find-widget`(문구·이미지 주소가 든 위젯 ID·종류·섹션, 읽기 전용), `site-switch`(언어 사이트 편집기로 이동) |
 | 위젯 | `add-widget`(`type` 또는 패널 이름 `label`), `copy-paste`, `delete`, `set-image`, `set-button` |
 | 블록·설정 | `add-block`(콘텐츠 블록), `widget-field`(설정 패널 입력칸), `widget-probe`(메뉴·설정창 읽기, 읽기 전용) |
 | 섹션·클립보드 | `section-menu`(복사·붙여넣기·`widget-paste`·삭제·이동·`mobile-add`), `widget-clip` |
 | PC/모바일 | `device`, `device-info`, `mobile-hide` |
-| 갤러리(DB) | `gallery-info`, `gallery-add`, `gallery-set`(교체·삭제·제목·설명·이름), `gallery-link`(복제본 복원은 `restore`), `db-rename`(새 DB 위젯 이름을 `POC-`로) |
+| 갤러리(DB) | `gallery-info`(이름·개수·항목 제목과 번호), `gallery-add`, `gallery-set`(교체·삭제·제목·설명·이름), `gallery-link`(복제본 복원은 `restore`), `db-rename`(새 DB 위젯 이름을 `POC-`로) |
 | 게시판(DB) | `board-info`, `board-write`, `board-edit`, `board-delete` — 사이트 미리보기 주소(`…?preview_mode=1`)가 필요하다 |
 | 페이지 설정 | `page-settings`(메뉴명·URL·제목·설명·링크 미리보기 이미지·옵션, 읽기 가능), `current-page` |
 | 반복 검증 | `poc-repeat.sh`(텍스트·이동), `poc-repeat-widgets.sh`(이미지·버튼), `poc-repeat-db.sh`(갤러리·게시판·페이지 속성) |

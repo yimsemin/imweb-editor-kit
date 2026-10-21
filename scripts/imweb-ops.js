@@ -160,21 +160,33 @@ async page => {
   // 텍스트 위젯의 내용을 HTML 로 통째로 바꾼다(표·이미지·인라인 스타일). 텍스트·이미지를 편집기에서 계속 고칠 수 있는 형태로 만들 때 쓴다.
   if (op.name === 'edit-html') {
     // {id:'w…', html:'<table>…</table>'}: 위젯을 편집 상태로 열어 편집 영역 내용을 html 로 바꾸고 편집을 끝낸다.
-    if (!op.id || op.html == null) fail('id, html 이 필요하다');
+    // {id:'w…', replace:[{from:'20261020/a.jpg', to:'20261021/b.jpg'}], all?:true}: 기존 HTML 에서 문자열만 바꾼다. 각 from 이 정확히 1번 나와야 하며(all:true 면 1번 이상) 아니면 아무것도 바꾸지 않고 실패한다.
+    if (!op.id || (op.html == null && !op.replace)) fail('id 와 html 또는 replace 가 필요하다');
+    if (op.html != null && op.replace) fail('html 과 replace 는 함께 쓰지 않는다');
+    if (op.replace && !op.replace.every((r) => r && r.from && r.to != null)) fail('replace 항목에는 from, to 가 필요하다');
     const id = outerId(op.id);
     const b = await boxById(id);
     await page.mouse.dblclick(b.x, b.y);
     await wait(900);
-    const done = await page.evaluate(({ id, html }) => {
+    const done = await page.evaluate(({ id, html, replace, all }) => {
       const w = document.getElementById(id);
       const el = [...w.querySelectorAll('.fr-element[contenteditable=true], [contenteditable=true]')].find((e) => e.getBoundingClientRect().width > 0);
-      if (!el) return false;
+      if (!el) return { error: '편집 영역을 찾지 못함' };
+      let next = html;
+      if (replace) {
+        next = el.innerHTML;
+        for (const r of replace) {
+          const n = next.split(r.from).length - 1;
+          if (n === 0 || (n > 1 && !all)) return { error: `replace 일치 ${n}건(${all ? '1건 이상' : '정확히 1건'} 필요): ${r.from}` };
+          next = next.split(r.from).join(r.to);
+        }
+      }
       el.focus();
-      el.innerHTML = html;
+      el.innerHTML = next;
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
-      return true;
-    }, { id, html: op.html });
-    if (!done) { await page.mouse.click(70, 600); fail('편집 영역을 찾지 못함'); }
+      return { ok: true };
+    }, { id, html: op.html, replace: op.replace, all: op.all === true });
+    if (!done.ok) { await page.mouse.click(70, 600); fail(done.error); }
     await wait(500);
     await page.mouse.click(70, 600); // 편집 종료(왼쪽 여백)
     await wait(800);
@@ -675,11 +687,14 @@ async page => {
   if (op.name === 'gallery-info') {
     // {id}: 연동 갤러리 이름과 이미지 개수를 읽는다(변경 없음).
     const id = outerId(op.id);
+    // 항목 제목·순서는 위젯 화면의 캡션에서 읽는다(슬라이드의 복제 항목 제외). 설정창 목록 순서와 같다. 표시 방식에 캡션이 없어 개수가 안 맞으면 생략한다.
+    const titles = await page.evaluate((id) => [...document.querySelectorAll('#' + id + ' ._item')]
+      .filter((e) => !e.closest('.cloned')).map((e, index) => ({ index, title: ((e.querySelector('h4') || {}).textContent || '').trim() })), id);
     const name = await openGallery(id);
     const items = await page.locator(GALLERY_ITEM).count();
     if (op.design) { await clickText('디자인'); await wait(800); return { ok: true, id, name, items, open: true }; } // 디자인 탭을 연 채로 둔다(화면을 확인한 뒤 다음 동작이 닫는다)
     await closeGallery();
-    return { ok: true, id, name, items, safeToEdit: /^POC-/.test(name), kind: /^POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
+    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^POC-/.test(name), kind: /^POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
@@ -905,6 +920,21 @@ async page => {
     // 기본은 위젯 종류별 개수만, widgets:true 면 ID 목록까지(출력량 절약).
     if (!op.widgets) for (const s of info) { s.widgets = s.widgets.reduce((m, w) => ((m[w.type] = (m[w.type] || 0) + 1), m), {}); }
     return { ok: true, device: await currentDevice(), sections: info };
+  }
+
+  // {find:'문구 또는 이미지 파일명 일부'}: 그 문구(텍스트·갤러리 캡션·이미지 alt)나 이미지 주소가 든 위젯의 ID·종류·섹션을 찾는다. 읽기 전용이며 PC 섹션과 모바일 전용 섹션을 모두 찾는다(kind 로 구분).
+  // device-info 가 갤러리·표 안의 사진을 `?` 나 text 로만 보여 줄 때 어떤 위젯을 고칠지 정하는 데 쓴다.
+  if (op.name === 'find-widget') {
+    if (!op.find) fail('find 가 필요하다');
+    const hits = await page.evaluate((find) => [...document.querySelectorAll('.section_wrap')].filter((s) => !s.closest('.hidden-item-wrap')).flatMap((s) => [...s.querySelectorAll('[doz_type=widget]')].map((w) => {
+      const imgs = [...w.querySelectorAll('img')].filter((i) => (i.alt + ' ' + i.src).includes(find));
+      const bgs = [...w.querySelectorAll('[data-bg],[data-src]')].filter((e) => ((e.getAttribute('data-bg') || '') + (e.getAttribute('data-src') || '')).includes(find));
+      const inText = w.textContent.includes(find);
+      if (!inText && !imgs.length && !bgs.length) return null;
+      const type = [...new Set([...w.querySelectorAll('[id]')].map((e) => e.id.replace(/_w\d.*/, '')).filter((t) => /^[a-z0-9]+$/.test(t)))][0] || '?';
+      return { id: w.id, type, section: s.id, kind: s.getAttribute('doz_mobile_section') === 'Y' ? 'mobile-only' : 'pc', repeat: s.getAttribute('doz_header_repeat') === 'Y' || s.getAttribute('doz_footer_repeat') === 'Y', where: [inText && 'text', imgs.length && 'img', bgs.length && 'gallery-image'].filter(Boolean) };
+    })).filter(Boolean), op.find);
+    return { ok: true, device: await currentDevice(), hits };
   }
 
   // {id:'s…', hide:true|false}: PC 섹션을 모바일에서 숨기거나 되살린다(모바일 화면의 눈 아이콘). 모바일 전용 섹션과 반복(공통) 섹션은 거부한다.

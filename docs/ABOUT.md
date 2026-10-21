@@ -49,6 +49,7 @@
 | 새 섹션 제작 | `add-widget`·`add-block`으로 이미지·버튼·콘텐츠 블록 추가, `set-image`·`set-button`·`widget-field`로 설정 |
 | 갤러리·게시판 콘텐츠 | `POC-` 테스트 DB에서 작성·검증. 실서비스 DB는 사용자가 `AI-`를 붙여 허용하고 변경마다 승인한 경우에만 |
 | 모바일 정리 | `device`로 전환, `mobile-hide`로 PC 섹션 숨김, 모바일 전용 섹션에 위젯을 새로 만듦 |
+| 언어 사이트(영문 등) 정리 | `site-switch`로 이동, `find-widget`으로 위젯을 찾아 `edit-html`로 번역·재구성 또는 사진 주소만 치환([GLOBAL-SITES.md](GLOBAL-SITES.md)) |
 | SEO 정리 | `page-settings`로 제목·설명 읽기·수정 |
 | 아임웹 UI 변경 점검 | `scripts/poc-repeat*.sh`로 반복 검증 |
 
