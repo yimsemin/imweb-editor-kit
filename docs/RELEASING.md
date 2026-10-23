@@ -51,7 +51,7 @@
 
 ## 릴리스 절차
 
-사용자가 릴리스를 요청했을 때만 진행한다.
+사용자가 릴리스를 지시했을 때만 진행한다. 버전 번호는 에이전트가 제안하고 사용자가 확정한다.
 
 1. `develop`에서 `chore/release-<버전>` 브랜치를 만든다.
 2. `CHANGELOG.md`에서 `## [Unreleased]` 아래 내용을 `## [<버전>] - YYYY-MM-DD` 섹션으로 옮기고(맨 위에 한 줄 요약), 새 빈 `## [Unreleased]`를 위에 둔다. `package.json`의 `version`을 같은 값으로 바꾼다(`npm install --package-lock-only`로 `package-lock.json`도 맞춘다).
