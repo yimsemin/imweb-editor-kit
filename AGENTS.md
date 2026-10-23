@@ -44,8 +44,9 @@
 
 ## 브랜치와 릴리스
 
-- 브랜치는 `main`(릴리스된 안정판, 다른 사람들이 쓰는 버전)과 `develop`(개발 중인 변경을 모으는 통합 브랜치)이다. 작업 브랜치는 `develop`에서 분기해 `develop`로 PR하고, 일정 범위가 모이면 버전을 올려 `develop` → `main` 릴리스 PR을 연다. `main`·`develop`에 직접 커밋하지 않는다. 아래 공통 작업 규칙의 "작업 브랜치" 규칙을 구체화한 것이다.
+- 브랜치는 `main`(릴리스된 안정판, 다른 사람들이 쓰는 버전)과 `develop`(개발 중인 변경을 모으는 통합 브랜치)이다. 작업 브랜치는 `develop`에서 분기해 `develop`로 PR한다. `main`·`develop`에 직접 커밋하지 않는다. 아래 공통 작업 규칙의 "작업 브랜치" 규칙을 구체화한 것이다.
 - 버전은 `0.MINOR.PATCH`다. 사용자에게 보이는 변경은 같은 커밋에서 `CHANGELOG.md`의 `[Unreleased]`에 적는다.
+- 릴리스(버전 변경 포함)는 사용자가 지시했을 때만 한다.
 - 상세는 [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)(브랜치·커밋·PR·병합)와 [docs/RELEASING.md](docs/RELEASING.md)(버전·CHANGELOG·릴리스 절차).
 
 ## 실행과 검증
