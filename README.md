@@ -51,7 +51,7 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 필요한 것: Node.js 24, Chrome, 아임웹 관리자 계정.
 
 ```sh
-git clone <이 저장소 주소>
+git clone https://github.com/yimsemin/imweb-editor-kit.git
 cd imweb-editor-kit
 npm ci
 npm test        # 게시 차단 장치 검증, 모든 항목이 PASS여야 한다(실제 사이트 불필요)
@@ -98,7 +98,6 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/GLOBAL-SITES.md](docs/GLOBAL-SITES.md) | 언어 사이트 이동과 기준 언어 페이지에 맞춘 번역·재구성(복사 한계, 번역 규칙, 복제 백업의 DB) | 둘 다 |
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 앞으로 지원할 후보(헤더·푸터, 팝업, 글로벌 등)와 항목을 끝낼 때 고칠 곳 | 사람·AI 에이전트 |
-| [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
 | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`·`develop`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
 | [docs/RELEASING.md](docs/RELEASING.md) | 버전, CHANGELOG 작성 기준, 릴리스 절차 | 사람·AI 에이전트 |
