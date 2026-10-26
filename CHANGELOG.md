@@ -6,6 +6,8 @@
 
 ### Added
 
+- **DB 현황 점검(읽기 전용).** 관리자 콘텐츠 화면과 읽는 방법을 [docs/ADMIN-DB.md](docs/ADMIN-DB.md)에, 점검 절차를 Skill `imweb-db-audit`에 정리하고, `scripts/db-usage.mjs`로 페이지별 갤러리·게시판·입력폼 위젯이 읽는 DB 이름과 글 작성 권한을 알아봅니다.
+- **게시판 권한 읽기·변경.** `db-permission`이 게시판 위젯 설정창의 목록·읽기·글 작성·댓글 권한을 읽고, 사용자 승인 시(`live:true`) 한 칸씩 바꿉니다.
 - **글로벌(언어 사이트) 페이지 작업 안내.** 언어 사이트로 이동해 기준 언어 페이지에 맞춰 번역·재구성하는 절차, 복제 백업의 갤러리 복원과 공유 DB 주의, 영문 표·푸터 규칙을 [docs/GLOBAL-SITES.md](docs/GLOBAL-SITES.md)에 추가했습니다.
 - **HTML 부분 치환.** `edit-html`의 `replace`로 표 안의 사진 주소·문구 일부만 바꿉니다. 긴 HTML을 통째로 넘기다 Windows 명령줄 길이 한계로 실패하던 일을 피합니다.
 - **위젯 찾기.** `find-widget`이 문구·갤러리 캡션·이미지 주소가 든 위젯의 ID·종류·섹션(PC·모바일 전용)을 알려 줍니다.

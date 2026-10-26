@@ -140,7 +140,7 @@ async page => {
     return (await outerIds()).filter((id) => !ids0.includes(id));
   };
 
-  if (['edit-text', 'edit-para', 'edit-html', 'copy-paste', 'delete', 'add-widget', 'db-rename', 'widget-probe', 'section-menu', 'widget-clip', 'add-block', 'widget-field', 'set-button', 'set-image', 'gallery-info', 'gallery-set', 'gallery-add'].includes(op.name)) await closePanel();
+  if (['edit-text', 'edit-para', 'edit-html', 'copy-paste', 'delete', 'add-widget', 'db-rename', 'widget-probe', 'db-permission', 'section-menu', 'widget-clip', 'add-block', 'widget-field', 'set-button', 'set-image', 'gallery-info', 'gallery-set', 'gallery-add'].includes(op.name)) await closePanel();
 
   // ---- 텍스트 --------------------------------------------------------------------------------
   if (op.name === 'edit-text') {
@@ -465,6 +465,49 @@ async page => {
     await page.mouse.click(70, 600); // 열린 메뉴·창 닫기(왼쪽 여백의 빈 영역)
     await wait(400);
     return { ok: true, id, menu, first, panel, fields };
+  }
+
+  if (op.name === 'db-permission') {
+    // {id, field:'list|read|write|comment', to:'<선택지 이름>', live:true}: 게시판 위젯 설정창의 권한 한 칸을 바꾼다. 라이브 DB 설정이라 live:true 가 없으면 읽기만 한다.
+    const sels = { list: '_list_permission', read: '_read_permission', write: '_write_permission', comment: '_comment_permission' };
+    if (!sels[op.field]) fail('field 는 list|read|write|comment');
+    const id = outerId(op.id);
+    await closePanel();
+    await rightClick(await boxById(id));
+    const items = await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() === '위젯 복사' && e.getBoundingClientRect().width > 0);
+      let c = leaf;
+      for (let i = 0; i < 6 && c && c.innerText.split(String.fromCharCode(10)).filter((x) => x.trim()).length < 5; i++) c = c.parentElement;
+      return c ? c.innerText.split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean) : [];
+    });
+    if (!items.includes('게시판 설정')) fail('게시판 설정 메뉴가 없다(게시판 위젯이 아님): ' + items.join('|'));
+    await menuClick('게시판 설정');
+    await wait(2000);
+    // 권한 칸은 select 가 아니라 읽기 전용 input + 펼침 목록이다.
+    const inp = page.locator('input.' + sels[op.field]).filter({ visible: true }).first();
+    const before = await inp.inputValue().catch(() => null);
+    if (before == null) fail('권한 선택칸을 찾지 못함');
+    let after = before;
+    const options = ['모든 사용자', '로그인 사용자', '소유자', '선택그룹 사용자'];
+    if (op.live === true && op.to) {
+      if (!options.includes(op.to)) fail('선택지에 없다: ' + op.to + ' / ' + options.join('|'));
+      const ib = await inp.boundingBox();
+      await inp.click();
+      await wait(700);
+      let target = null;
+      for (const el of await page.getByText(op.to, { exact: true }).all()) {
+        const eb = await el.boundingBox();
+        if (eb && eb.y > ib.y && eb.y < ib.y + 200 && Math.abs(eb.x - ib.x) < 200) { target = eb; break; }
+      }
+      if (!target) fail('선택지를 찾지 못함: ' + op.to);
+      await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+      await wait(1000);
+      after = await inp.inputValue();
+    }
+    await closeModal();
+    await page.mouse.click(70, 600);
+    await wait(500);
+    return { ok: op.live === true && op.to ? after === op.to : true, id, field: op.field, before, after };
   }
 
   if (op.name === 'db-rename') {
