@@ -20,6 +20,7 @@
 //     add-block   '{"tab":"슬라이드","card":"풀 배너 슬라이드","near":"w…"}'  (콘텐츠 블록 추가. PC 화면, 탭: 레이아웃|프로모션|슬라이드|메뉴|텍스트카드|히어로)
 //     widget-field '{"id":"w…","fields":[{"label":"모바일 높이","value":"480"}]}'  (설정 패널의 입력칸 값 변경. 토글·버튼은 안 됨)
 //     widget-probe '{"id":"w…"}'                     (위젯 메뉴·설정창 항목 읽기, 읽기 전용)
+//     db-permission '{"id":"w…","field":"list|read|write|comment","to":"소유자","live":true}'  (게시판 위젯 설정창의 권한 한 칸. to·live 가 없으면 현재값과 선택지만 읽는다. 라이브 DB 설정이라 사용자 승인 뒤에만 live:true)
 //     db-rename   '{"id":"w…","name_new":"POC-…"}'  (새 DB 위젯(캘린더·입력폼·지도·게시판)의 DB 이름을 POC- 로)
 //     page-settings '{"title":"메뉴명","set":{"name":"…","hover_name":"…","url":"…","page_title":"…","description":"…","og_image":"경로.png","og_image_remove":true,"hidden":true,"noindex":true,…}}'  (옵션 키: hidden top_hidden bottom_hidden repeat_hidden first_child no_pulldown noindex. set 없으면 읽기만. 항목 뜻은 docs/PAGE-SETTINGS.md)
 //   갤러리(사이트 DB)
@@ -89,7 +90,7 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
     cli('tab-select', '0'); // 편집기 탭은 항상 0번
   }
 } else if (op.name === 'site-switch') {
-  // 언어 사이트 편집기(<언어>.<도메인>/admin/design)로 이동한다. 사이트 선택 메뉴 대신 주소로 이동하므로 같은 관리자 로그인이면 그대로 열린다.
+  // 언어 사이트 편집기(<언어>.<도메인>/admin/design)로 이동한다. 사이트 선택 메뉴 대신 주소로 이동한다. 언어 도메인은 로그인 세션이 따로라 처음에는 로그인 화면이 뜰 수 있다(사용자가 직접 로그인).
   // "사이트를 나가시겠습니까" 알림이 뜨면 accept:true 일 때만 나가고, 아니면 머문다(고친 것이 있는지 먼저 확인할 것).
   if (!op.lang) { console.error('site-switch 에는 lang(예: "en") 또는 "base"(기준 언어 사이트)가 필요하다'); process.exit(2); }
   const host = JSON.parse(cli('--raw', 'eval', '() => location.host').stdout.trim() || '""');

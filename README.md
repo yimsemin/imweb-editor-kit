@@ -24,6 +24,7 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 | 위젯 | ✅ | 이미지·버튼·텍스트·가로선 추가, 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 | 버튼 스타일, 다른 페이지 위젯 붙여넣기 |
 | 갤러리 | ✅ | 이미지 추가·교체·삭제·제목 수정 (`POC-` 테스트 DB, 승인된 `AI-` DB만), 항목 제목·번호 읽기 | 이미지 장별 제목·순서 변경 |
 | 게시판 | ✅ | 글 작성·수정·삭제 (같은 DB 제한) | — |
+| DB 현황·권한 | ⚠️ | 관리자 콘텐츠 화면 읽기, 위젯과 DB의 짝 찾기(`db-usage`), 게시판 위젯 권한 읽기·변경(`db-permission`, 사용자 승인) | 입력폼 권한 변경, DB·게시물 삭제(사용자가 직접), 반복 검증(권한 변경은 4곳 1회씩) |
 | 페이지 설정 | ✅ | URL·제목·설명·링크 미리보기 이미지·메뉴 숨김·검색엔진 차단 등([항목 설명](docs/PAGE-SETTINGS.md)) | 접근 권한·메뉴 링크 변경, 사이트 전체 SEO 설정 |
 | 글로벌(언어 사이트) | ⚠️ | `site-switch`로 언어 사이트 이동, 기준 언어 페이지를 읽어 번역·섹션 재구성, 페이지 SEO·푸터 문구 변경([절차](docs/GLOBAL-SITES.md)) | 사이트 간 섹션 복사, 언어 전환 위젯 추가, 언어 사이트 만들기 |
 | PC·모바일 | ⚠️ | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김, 모바일 전용 섹션 추가·문구·이미지 수정 | 게시 후 실제 모바일 화면 확인 |
@@ -93,6 +94,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md) | 에이전트가 이 도구를 쓰는 절차, 판단 기준, 금지 사항 | AI 에이전트 |
 | [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md) | 작업 절차와 확인된 편집기 구조(Claude Code Skill) | AI 에이전트 |
 | [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, PC/모바일 구조, 시행착오 | 둘 다 |
+| [docs/ADMIN-DB.md](docs/ADMIN-DB.md) | 관리자 콘텐츠(DB) 화면, DB 현황 점검, 위젯과 DB의 짝 | 둘 다 |
 | [docs/PAGE-SETTINGS.md](docs/PAGE-SETTINGS.md) | 페이지(메뉴) 설정 항목의 뜻과 요청별 설정(URL·링크 미리보기·SEO) | 둘 다 |
 | [docs/PAGE-REDESIGN.md](docs/PAGE-REDESIGN.md) | 운영 중인 페이지를 새 자료로 크게 바꾸는 절차(백업·섹션·모바일·확인) | 둘 다 |
 | [docs/GLOBAL-SITES.md](docs/GLOBAL-SITES.md) | 언어 사이트 이동과 기준 언어 페이지에 맞춘 번역·재구성(복사 한계, 번역 규칙, 복제 백업의 DB) | 둘 다 |
@@ -109,6 +111,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | 경로 | 역할 |
 | --- | --- |
 | `.claude/skills/imweb-editor/` | 아임웹 작업 절차 Skill |
+| `.claude/skills/imweb-db-audit/` | DB 현황 점검(읽기 전용) Skill |
 | `.claude/skills/playwright-cli/` | 공식 Playwright Skill(`playwright-cli install --skills`로 설치) |
 | `.playwright/cli.config.json` | 영구 프로필과 게시 차단 스크립트 주입 설정 |
 | `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 편집 동작 본체 |
