@@ -468,7 +468,7 @@ async page => {
   }
 
   if (op.name === 'db-permission') {
-    // {id, field:'list|read|write|comment', to:'<선택지 이름>', live:true}: 게시판 위젯 설정창의 권한 한 칸을 바꾼다. 라이브 DB 설정이라 live:true 가 없으면 읽기만 한다.
+    // {id, field:'list|read|write|comment', to:'<선택지 이름>', live:true}: 게시판·입력폼 위젯 설정창의 권한 한 칸을 읽거나 바꾼다(입력폼은 write 만 있는 것으로 보인다). 라이브 DB 설정이라 live:true 가 없으면 읽기만 한다.
     const sels = { list: '_list_permission', read: '_read_permission', write: '_write_permission', comment: '_comment_permission' };
     if (!sels[op.field]) fail('field 는 list|read|write|comment');
     const id = outerId(op.id);
@@ -480,34 +480,55 @@ async page => {
       for (let i = 0; i < 6 && c && c.innerText.split(String.fromCharCode(10)).filter((x) => x.trim()).length < 5; i++) c = c.parentElement;
       return c ? c.innerText.split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean) : [];
     });
-    if (!items.includes('게시판 설정')) fail('게시판 설정 메뉴가 없다(게시판 위젯이 아님): ' + items.join('|'));
-    await menuClick('게시판 설정');
+    const menu = items.find((t) => /^(게시판|입력폼) 설정$/.test(t));
+    if (!menu) fail('게시판·입력폼 설정 메뉴가 없다(해당 위젯이 아님): ' + items.join('|'));
+    await menuClick(menu);
     await wait(2000);
-    // 권한 칸은 select 가 아니라 읽기 전용 input + 펼침 목록이다.
-    const inp = page.locator('input.' + sels[op.field]).filter({ visible: true }).first();
-    const before = await inp.inputValue().catch(() => null);
-    if (before == null) fail('권한 선택칸을 찾지 못함');
-    let after = before;
-    const options = ['모든 사용자', '로그인 사용자', '소유자', '선택그룹 사용자'];
-    if (op.live === true && op.to) {
-      if (!options.includes(op.to)) fail('선택지에 없다: ' + op.to + ' / ' + options.join('|'));
+    // 게시판의 권한 칸은 읽기 전용 input + 펼침 목록이고, 입력폼의 권한 칸은 일반 select 다.
+    const nativeSel = page.locator('select.' + sels[op.field]).filter({ visible: true }).first();
+    let before;
+    let after;
+    let options;
+    if (await nativeSel.count()) {
+      options = await nativeSel.locator('option').allTextContents();
+      before = await nativeSel.evaluate((e) => e.selectedOptions[0].text);
+      after = before;
+      if (op.live === true && op.to) {
+        if (!options.includes(op.to)) fail('선택지에 없다: ' + op.to + ' / ' + options.join('|'));
+        await nativeSel.selectOption({ label: op.to });
+        await wait(1000);
+        after = await nativeSel.evaluate((e) => e.selectedOptions[0].text);
+      }
+    } else {
+      const inp = page.locator('input.' + sels[op.field]).filter({ visible: true }).first();
+      before = await inp.inputValue().catch(() => null);
+      if (before == null) fail('권한 선택칸을 찾지 못함');
+      after = before;
+      // 펼침 목록의 선택지를 읽는다(입력칸 아래쪽에 보이는 짧은 글자). 읽기만 하면 선택하지 않고 닫는다.
       const ib = await inp.boundingBox();
       await inp.click();
       await wait(700);
-      let target = null;
-      for (const el of await page.getByText(op.to, { exact: true }).all()) {
-        const eb = await el.boundingBox();
-        if (eb && eb.y > ib.y && eb.y < ib.y + 200 && Math.abs(eb.x - ib.x) < 200) { target = eb; break; }
+      options = await page.evaluate((b) => [...new Set([...document.querySelectorAll('*')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return e.children.length === 0 && r.width > 0 && r.y > b.y + b.height && r.y < b.y + b.height + 240 && r.x > b.x - 30 && r.x < b.x + b.width + 30 && /사용자$|소유자$/.test(e.textContent.trim());
+      }).map((e) => e.textContent.trim()))], ib);
+      if (op.live === true && op.to) {
+        if (!options.includes(op.to)) fail('선택지에 없다: ' + op.to + ' / ' + options.join('|'));
+        let target = null;
+        for (const el of await page.getByText(op.to, { exact: true }).all()) {
+          const eb = await el.boundingBox();
+          if (eb && eb.y > ib.y && eb.y < ib.y + 200 && Math.abs(eb.x - ib.x) < 200) { target = eb; break; }
+        }
+        if (!target) fail('선택지를 찾지 못함: ' + op.to);
+        await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+        await wait(1000);
+        after = await inp.inputValue();
       }
-      if (!target) fail('선택지를 찾지 못함: ' + op.to);
-      await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
-      await wait(1000);
-      after = await inp.inputValue();
     }
     await closeModal();
     await page.mouse.click(70, 600);
     await wait(500);
-    return { ok: op.live === true && op.to ? after === op.to : true, id, field: op.field, before, after };
+    return { ok: op.live === true && op.to ? after === op.to : true, id, field: op.field, before, after, options };
   }
 
   if (op.name === 'db-rename') {

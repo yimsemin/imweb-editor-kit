@@ -17,8 +17,8 @@ description: 아임웹 사이트의 DB(게시판·갤러리·입력폼·지도·
 
 ## 절차
 
-1. 브라우저를 `npx playwright-cli open https://<사이트>/admin`으로 연다. 로그인이 필요하면 사용자가 직접 한다. 언어 사이트(`<언어>.<도메인>`)는 로그인이 따로라, 점검할 언어 사이트마다 사용자가 로그인해야 한다.
-2. 관리자 `/admin/contents/{post/list,comment,form,map,calendar,gallery,report}`를 순서대로 열어 DB 목록·개수·항목을 읽는다. 게시물은 `iframe[src*=site-content]` 안을 읽는다(ADMIN-DB.md "화면을 읽는 방법"). 디자인 모드에서 관리자로 갈 때 "나가시겠습니까" 알림은 고친 것이 없을 때만 수락한다(`playwright-cli dialog-accept`).
+1. 브라우저를 `npx playwright-cli open https://<사이트>/admin`으로 연다. 로그인이 필요하면 사용자가 직접 한다. 언어 사이트(`<언어>.<도메인>`) 편집기는 로그인이 따로라 위젯 사용처를 읽으려면 사용자가 거기에도 로그인해야 한다. 관리자 콘텐츠 화면은 기준 언어 사이트에서도 언어 사이트 DB가 구역(국기)별로 보인다.
+2. 관리자 `/admin/contents/{post/list,comment,form,map,calendar,gallery,report}`를 순서대로 열어 DB 목록·개수·항목을 읽는다(국기 구역별로 구분한다. 언어 사이트 DB는 별개다). 게시물은 `iframe[src*=site-content]` 안을 읽는다(ADMIN-DB.md "화면을 읽는 방법"). 디자인 모드에서 관리자로 갈 때 "나가시겠습니까" 알림은 고친 것이 없을 때만 수락한다(`playwright-cli dialog-accept`).
 3. `/admin/design`을 열고 ☰로 페이지 트리를 읽는다. 숨긴 페이지(눈 아이콘)와 하단 메뉴·모달 페이지도 포함한다. `node scripts/db-usage.mjs '["<메뉴>",…]'`로 DB 사용처를 얻는다. 언어 사이트도 같은 방식으로 한 번 더 한다.
 4. 2와 3을 대조해 분류한다: 사용 중 / 미사용 후보(비어 있고 읽는 위젯 없음) / 중복·복제 / 접두어 / 스팸 의심. 게시판 권한(글 작성이 '로그인 사용자'·'모든 사용자'인지)도 `db-usage` 결과의 `write`로 본다.
 5. 보고한다: 한 일 / 확인하지 못한 것 / 하지 않은 것, 그리고 사용자가 결정할 항목(삭제·정리 후보와 건수, 권한 조정). 사실·해석·추정을 구분한다. 결과 문서는 `local/`에 쓴다.
