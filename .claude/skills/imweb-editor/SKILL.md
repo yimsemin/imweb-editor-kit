@@ -16,7 +16,7 @@ description: 아임웹 디자인 모드(/admin/design)에서 페이지 이동, �
 규칙의 정본은 [AGENTS.md](../../../AGENTS.md)의 "DB 위젯 안전 규칙"이다. 요약:
 
 - **페이지**: 테스트(스킬 검증 포함)는 `POC-` 이름의 복제 페이지에서 한다. 실제 페이지는 사용자가 대상 페이지를 지정했을 때만 편집하고(이름은 그대로 둔다), 반영 전에 어느 페이지의 무엇을 바꾸는지 알린다.
-- **DB**: 이름 접두어가 권한이다. `POC-`는 테스트용이라 변경하고, `AI-`는 사용자가 수정을 허용한 실서비스 DB라 **변경마다 명시적 승인**을 받고 `"live":true`를 넣고, 그 밖의 DB는 읽기만 한다(게시판 권한 `db-permission`만 예외: 사용자가 대상 위젯과 값을 지정한 때. AGENTS.md). DB 변경은 게시 전에도 즉시 라이브에 반영되고 되돌릴 수 없다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
+- **DB**: 이름 접두어가 권한이다. `POC-`는 테스트용이라 변경하고, `AI-`는 사용자가 수정을 허용한 실서비스 DB라 **변경마다 명시적 승인**을 받고 `"live":true`를 넣고, 그 밖의 DB는 읽기만 한다(게시판·입력폼 권한 `db-permission`만 예외: 사용자가 대상 위젯과 값을 지정한 때. AGENTS.md). DB 변경은 게시 전에도 즉시 라이브에 반영되고 되돌릴 수 없다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
 - 작업이 끝나도 브라우저는 닫지 않는다(닫으면 로그인 세션이 사라진다).
 
 ## 쓰는 것
@@ -91,7 +91,7 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | 섹션·클립보드 | `section-menu`(복사·붙여넣기·`widget-paste`·삭제·이동·`mobile-add`), `widget-clip` |
 | PC/모바일 | `device`, `device-info`, `mobile-hide` |
 | 갤러리(DB) | `gallery-info`(이름·개수·항목 제목과 번호), `gallery-add`, `gallery-set`(교체·삭제·제목·설명·이름), `gallery-link`(복제본 복원은 `restore`), `db-rename`(새 DB 위젯 이름을 `POC-`로) |
-| 게시판 권한 | `db-permission`(게시판 위젯 설정창의 목록·읽기·글 작성·댓글 권한 한 칸. `to`·`live` 없이 부르면 현재값만 읽는다. 바꾸려면 사용자 승인 뒤 `"live":true`) |
+| 게시판·입력폼 권한 | `db-permission`(위젯 설정창의 목록·읽기·글 작성·댓글 권한 한 칸. 입력폼은 `write`만. `to`·`live` 없이 부르면 현재값만 읽는다. 바꾸려면 사용자 승인 뒤 `"live":true`) |
 | 게시판(DB) | `board-info`, `board-write`, `board-edit`, `board-delete` — 사이트 미리보기 주소(`…?preview_mode=1`)가 필요하다 |
 | DB 현황 | 읽기 전용 점검은 Skill `imweb-db-audit`과 `node scripts/db-usage.mjs`(어느 위젯이 어느 DB를 읽는지) |
 | 페이지 설정 | `page-settings`(메뉴명·URL·제목·설명·링크 미리보기 이미지·옵션, 읽기 가능), `current-page` |
