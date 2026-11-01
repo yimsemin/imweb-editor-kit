@@ -32,9 +32,10 @@ Claude Code가 아닌 에이전트는 SKILL.md를 일반 절차 문서로 읽으
 
 ```sh
 node scripts/test-guard.mjs                                 # 전부 PASS여야 한다
-npx playwright-cli open https://<사이트>/admin/design       # 편집기 열기, 로그인은 사용자가
+npm run open -- https://<사이트>/admin/design             # 편집기 열기, 로그인은 사용자가
 ```
 
+- 브라우저가 하나도 없으면 `open`·`npm test`가 종료 코드 3으로 멈추고 번들 Chromium 설치 확인을 요구한다. 사용자에게 승인을 받은 뒤에만 `--yes`를 붙여 다시 실행한다.
 - 의존성이 없으면 `npm ci`. 전역 설치(`-g`)는 하지 않는다.
 - 로그인 화면이면 멈추고 사용자에게 로그인을 요청한다.
 - 이미 열린 세션이 있으면 닫지 않고 이어서 쓴다(닫으면 로그인이 사라진다).

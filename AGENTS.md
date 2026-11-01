@@ -54,7 +54,7 @@
 
 ```sh
 npm ci
-npx playwright-cli open https://<사이트>/admin/design   # 로그인은 사용자가 열린 창에서 직접
+npm run open -- https://<사이트>/admin/design           # 브라우저 자동 선택, 로그인은 사용자가 열린 창에서 직접
 node scripts/test-guard.mjs                              # 가드·훅 동작 검증(실제 사이트 불필요, npm test와 같다)
 npm run check                                            # CHANGELOG 형식·버전 검사
 ```
