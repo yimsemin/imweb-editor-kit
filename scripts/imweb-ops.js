@@ -362,9 +362,9 @@ async page => {
     }
     let dbName;
     if (op.type === 'gallery') {
-      // 새 갤러리는 즉시 'POC-' 이름으로 바꾼다. 이름은 op.dbName(POC- 로 시작) 또는 자동 생성.
-      dbName = op.dbName || 'POC-갤러리-' + created.slice(1, 15);
-      if (!dbName.startsWith('POC-')) fail('dbName 은 POC- 로 시작해야 한다');
+      // 새 갤러리는 즉시 '!POC-' 이름으로 바꾼다. 이름은 op.dbName(!POC- 로 시작) 또는 자동 생성.
+      dbName = op.dbName || '!POC-갤러리-' + created.slice(1, 15);
+      if (!dbName.startsWith('!POC-')) fail('dbName 은 !POC- 로 시작해야 한다');
       const cur = await openGallery(created);
       if (!/^이름 없는 갤러리#\d+$/.test(cur)) fail('새 갤러리가 아니다: ' + cur);
       await page.locator('input._name').filter({ visible: true }).first().fill(dbName);
@@ -561,8 +561,8 @@ async page => {
   }
 
   if (op.name === 'db-rename') {
-    // {id, name:'POC-…'}: 새로 만든 DB 위젯(캘린더·입력폼·예약 등)의 연동 DB 이름을 POC- 로 바꾼다. 이름이 '이름 없는 …#N' 인 새 DB 만 바꾼다.
-    if (!/^POC-/.test(op.name_new || op.to || '')) fail('name_new 는 POC- 로 시작해야 한다');
+    // {id, name:'!POC-…'}: 새로 만든 DB 위젯(캘린더·입력폼·예약 등)의 연동 DB 이름을 !POC- 로 바꾼다. 이름이 '이름 없는 …#N' 인 새 DB 만 바꾼다.
+    if (!/^!POC-/.test(op.name_new || op.to || '')) fail('name_new 는 !POC- 로 시작해야 한다');
     const newName = op.name_new || op.to;
     const id = outerId(op.id);
     await closePanel();
@@ -743,23 +743,23 @@ async page => {
 
   // ---- 갤러리(사이트 DB 와 연결됨) ----------------------------------------------------------
   // 갤러리 위젯의 이미지는 사이트 갤러리 DB 에 저장되고, 디자인을 게시하기 전에도 서버에 즉시 반영된다.
-  // DB 이름 접두어가 변경 권한이다. 'POC-': 테스트용(이 도구가 만들고 자유롭게 변경). 'AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
+  // DB 이름 접두어가 변경 권한이다. '!POC-': 테스트용(이 도구가 만들고 자유롭게 변경). 'AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
   // (변경이 곧 라이브 반영이고 되돌릴 수 없다. 사용자의 명시적 승인을 받은 변경에만 인자 live:true 를 넣는다). 그 밖의 이름은 읽기만 한다.
   // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 'AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
   const guardGallery = (name, renaming = false) => {
-    if (/^POC-/.test(name)) return;
+    if (/^!POC-/.test(name)) return;
     if (/^AI-/.test(name)) {
       if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
       return;
     }
     if (renaming && op.adopt === true && /^AI-/.test(op.name_new || '')) return; // 사용자 승인 뒤 이름만 바꿔 AI- 를 붙인다
     if (renaming && /^이름 없는 갤러리#\d+$/.test(name)) return;
-    fail(`안전장치: 갤러리 '${name}' 는 POC- 또는 AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 AI- 를 붙인다)`);
+    fail(`안전장치: 갤러리 '${name}' 는 !POC- 또는 AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 !POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 AI- 를 붙인다)`);
   };
 
   if (op.name === 'gallery-link') {
     // {id, to: 연동할 갤러리 이름(정확히)}: 위젯이 읽는 갤러리를 바꾼다. PC·모바일 위젯이 같은 DB 를 읽게 할 때 쓴다.
-    // DB 자체는 바꾸지 않지만 위젯이 보여 주는 내용이 바뀌므로, 지금 연동이 새로 만든 갤러리(이름 없는 갤러리#N, POC-)인 위젯만 허용한다.
+    // DB 자체는 바꾸지 않지만 위젯이 보여 주는 내용이 바뀌므로, 지금 연동이 새로 만든 갤러리(이름 없는 갤러리#N, !POC-)인 위젯만 허용한다.
     const id = outerId(op.id);
     const name = await openGallery(id);
     // restore:true 는 페이지·위젯 복제로 생긴 빈 복사본('… copy', 이미지 0개)을 원래 DB 에 다시 연동할 때만 쓴다(사용자 승인 뒤, DB 는 바꾸지 않는다).
@@ -787,7 +787,7 @@ async page => {
     const items = await page.locator(GALLERY_ITEM).count();
     if (op.design) { await clickText('디자인'); await wait(800); return { ok: true, id, name, items, open: true }; } // 디자인 탭을 연 채로 둔다(화면을 확인한 뒤 다음 동작이 닫는다)
     await closeGallery();
-    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^POC-/.test(name), kind: /^POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
+    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^!POC-/.test(name), kind: /^!POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
