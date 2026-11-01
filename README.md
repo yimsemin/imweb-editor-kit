@@ -21,7 +21,7 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 | 영역 | 상태 | 현재 가능한 일 | 아직 못 하는 일 |
 | --- | --- | --- | --- |
 | 페이지·텍스트 | ✅ | 페이지 이동, 텍스트 수정(문단 단위 포함), 텍스트 위젯의 HTML(표·사진 격자) 교체·부분 치환, 문구·이미지 주소로 위젯 찾기, 페이지 복제 백업 | 가로 정렬·글자 크기·색 같은 서식(편집 툴바는 `playwright-cli`로 직접) |
-| 위젯 | ✅ | 이미지·버튼·텍스트·가로선 추가, 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 | 버튼 스타일, 다른 페이지 위젯 붙여넣기 |
+| 위젯 | ✅ | 이미지·버튼·텍스트·가로선 추가(빈 새 페이지의 첫 위젯 포함), 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 | 버튼 스타일, 다른 페이지 위젯 붙여넣기 |
 | 갤러리 | ✅ | 이미지 추가·교체·삭제·제목 수정 (`!POC-` 테스트 DB, 승인된 `AI-` DB만), 항목 제목·번호 읽기 | 이미지 장별 제목·순서 변경 |
 | 게시판 | ✅ | 글 작성·수정·삭제 (같은 DB 제한) | — |
 | DB 현황·권한 | ⚠️ | 관리자 콘텐츠 화면 읽기, 위젯과 DB의 짝 찾기(`db-usage`), 게시판·입력폼 위젯 권한 읽기·변경(`db-permission`, 사용자 승인), 삭제 후보 이름 표시(`admin-rename.js`) | DB·게시물 삭제(사용자가 직접), 게시판 목록 이름 변경 자동화, 반복 검증(게시판 권한 6곳·테스트 입력폼 1곳에서 1회씩) |
@@ -117,7 +117,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | `.playwright/cli.config.json` | 영구 프로필과 게시 차단 스크립트 주입 설정 |
 | `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 편집 동작 본체 |
 | `scripts/publish-guard.js`, `scripts/guard-hook.mjs` | 게시 차단 |
-| `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요) |
+| `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요, `sh` 필요: macOS·Linux) |
 | `scripts/open.mjs`, `scripts/browser.mjs` | 편집기용 브라우저 선택·열기(`npm run open`), 번들 Chromium 설치 |
 | `scripts/test-guard.*` | 차단 장치 자동 검증(`npm test`) |
 | `scripts/release-check.mjs` | CHANGELOG 형식·버전 검사(`npm run check`) |

@@ -1,6 +1,6 @@
 ---
 name: imweb-editor
-description: 아임웹 디자인 모드(/admin/design)에서 페이지 이동, 페이지 설정(URL·링크 미리보기·SEO·메뉴 표시), 텍스트·이미지·버튼·갤러리·게시판·입력폼·콘텐츠 블록 위젯 편집, PC/모바일 구조(모바일 섹션 숨김·모바일 전용 섹션), 갤러리 이미지와 게시판 글 작업, 페이지 SEO 속성 변경을 공식 Playwright CLI와 scripts/imweb.mjs로 수행한다. 아임웹 홈페이지 편집·디자인 수정 요청에 쓴다.
+description: 아임웹 디자인 모드(/admin/design) 홈페이지를 공식 Playwright CLI와 scripts/imweb.mjs로 편집한다. 페이지 이동·설정(URL·SEO·링크 미리보기), 텍스트·이미지·버튼·갤러리·게시판·입력폼·콘텐츠 블록 위젯, PC/모바일 구조, 갤러리 이미지·게시판 글 작업. 아임웹 홈페이지 편집·디자인 수정 요청에 쓴다.
 ---
 
 # imweb-editor

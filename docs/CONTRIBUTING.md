@@ -33,7 +33,9 @@
 
 ```sh
 npm ci
-git config core.hooksPath .githooks   # 커밋 형식·비밀 검사 훅
+git config core.hooksPath .githooks   # 커밋 형식·비밀 검사 훅(훅 파일이 실행 가능해야 한다)
+git config --local user.email <id>+<계정>@users.noreply.github.com   # 커밋 이메일은 GitHub noreply 주소
+git config --local project.requireNoreply true                        # 다른 주소면 pre-commit 이 막는다
 npm test                              # 가드 검증. 변경 후 반드시 통과
 npm run check                         # CHANGELOG 형식·버전 검사
 ```
