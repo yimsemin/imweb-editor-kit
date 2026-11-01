@@ -2,7 +2,7 @@
 //   편집기(디자인 모드)
 //     goto-page   '{"title":"<메뉴 이름>"}'
 //     edit-text   '{"find":"현재 문구","text":"새 문구","which":"first|last"}'  (위젯 전체 문구를 교체한다. 같은 문구가 여럿이면 which. 반복(헤더·푸터) 섹션은 제외. text 를 빼면 편집 상태로 멈춘다)
-//     add-widget  '{"type":"image|button|text|hr|gallery|board" 또는 "label":"패널의 위젯 이름","near":"같은 섹션 위젯의 문구 또는 ID"}'  (갤러리는 POC- 이름이 자동으로 붙는다) (위젯이 없는 빈 섹션에 넣으려면 near 대신 "section":"s…")
+//     add-widget  '{"type":"image|button|text|hr|gallery|board" 또는 "label":"패널의 위젯 이름","near":"같은 섹션 위젯의 문구 또는 ID"}'  (갤러리는 !POC- 이름이 자동으로 붙는다) (위젯이 없는 빈 섹션에 넣으려면 near 대신 "section":"s…")
 //     edit-para   '{"id":"w…","from":"현재 문단 글(일부)","to":"새 글","through_end":true}'  (문단 하나만 바꿔 스타일 유지. through_end 는 그 문단부터 위젯 끝까지 교체. 줄바꿈은 \n)
 //     edit-html   '{"id":"w…","html":"<table>…</table>"}'  (텍스트 위젯 내용을 HTML 로 통째로 교체. 표·이미지·인라인 스타일. 편집기에서 계속 고칠 수 있다)
 //     edit-html   '{"id":"w…","replace":[{"from":"20261020/a.jpg","to":"20261021/b.jpg"}],"all":true}'  (html 대신 replace 로 기존 HTML 의 문자열만 치환. from 은 정확히 1번 나와야 하고 all 이면 1번 이상. 아니면 아무것도 안 바꾸고 실패)
@@ -21,20 +21,20 @@
 //     widget-field '{"id":"w…","fields":[{"label":"모바일 높이","value":"480"}]}'  (설정 패널의 입력칸 값 변경. 토글·버튼은 안 됨)
 //     widget-probe '{"id":"w…"}'                     (위젯 메뉴·설정창 항목 읽기, 읽기 전용)
 //     db-permission '{"id":"w…","field":"list|read|write|comment","to":"소유자","live":true}'  (게시판·입력폼 위젯 설정창의 권한 한 칸(입력폼은 write 만). to·live 가 없으면 현재값과 선택지만 읽는다. 라이브 DB 설정이라 사용자 승인 뒤에만 live:true)
-//     db-rename   '{"id":"w…","name_new":"POC-…"}'  (새 DB 위젯(캘린더·입력폼·지도·게시판)의 DB 이름을 POC- 로)
+//     db-rename   '{"id":"w…","name_new":"!POC-…"}'  (새 DB 위젯(캘린더·입력폼·지도·게시판)의 DB 이름을 !POC- 로)
 //     page-settings '{"title":"메뉴명","set":{"name":"…","hover_name":"…","url":"…","page_title":"…","description":"…","og_image":"경로.png","og_image_remove":true,"hidden":true,"noindex":true,…}}'  (옵션 키: hidden top_hidden bottom_hidden repeat_hidden first_child no_pulldown noindex. set 없으면 읽기만. 항목 뜻은 docs/PAGE-SETTINGS.md)
 //   갤러리(사이트 DB)
 //     gallery-info '{"id":"w…","design":true}'  (이름·이미지 수·항목 제목과 번호(titles)를 읽는다. design:true 는 디자인 탭을 연 채 둔다. 화면을 보고 표시 방식을 바꿀 때)
 //     gallery-add  '{"id":"w…","file":"경로.png"}'
-//     gallery-link '{"id":"w…","to":"POC-…"}'            (위젯이 읽는 갤러리 변경. 지금 POC- 갤러리인 위젯만. 복제로 생긴 빈 '… copy' 갤러리를 원래 DB로 되돌릴 때만 "restore":true)
-//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"POC-…"}'  (제목·설명은 첫 항목만. AI- 갤러리는 "live":true 필요, 기존 갤러리에 AI- 붙이기는 {"name_new":"AI-…","adopt":true}로 사용자 승인 뒤에만)
+//     gallery-link '{"id":"w…","to":"!POC-…"}'            (위젯이 읽는 갤러리 변경. 지금 !POC- 갤러리인 위젯만. 복제로 생긴 빈 '… copy' 갤러리를 원래 DB로 되돌릴 때만 "restore":true)
+//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"!POC-…"}'  (제목·설명은 첫 항목만. AI- 갤러리는 "live":true 필요, 기존 갤러리에 AI- 붙이기는 {"name_new":"AI-…","adopt":true}로 사용자 승인 뒤에만)
 //   게시판 글(미리보기 화면, 기본 탭은 'tab' 인자로 지정)
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
 //     board-edit   '{"url":"…","idx":"175…","subject":"…","image":"경로.png","replaceImage":true}'
 //     board-delete '{"url":"…","idx":"175…"}'
 //     board-info   '{"url":"…"}'
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
-// DB 이름 접두어: 'POC-' 는 테스트용(자유롭게 변경), 'AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
+// DB 이름 접두어: '!POC-' 는 테스트용(자유롭게 변경), 'AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
