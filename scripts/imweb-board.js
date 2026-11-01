@@ -25,7 +25,7 @@ async page => {
     if (subject != null) await page.locator('#post_subject').fill(subject);
     if (body != null) {
       await page.locator('.fr-element').click();
-      await page.keyboard.press('Control+End');
+      await page.keyboard.press((await page.evaluate(() => /Mac/i.test(navigator.platform))) ? 'Meta+ArrowDown' : 'Control+End'); // 맥에서는 Control+End 가 문서 끝 이동이 아니다
       await page.keyboard.type(body);
     }
     if (replaceImage) {
