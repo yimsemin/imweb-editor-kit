@@ -49,20 +49,21 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 
 ## 시작하기
 
-필요한 것: Node.js 24, Chrome, 아임웹 관리자 계정.
+필요한 것: Node.js 24, 아임웹 관리자 계정. 브라우저는 Chrome·Brave·Edge 중 설치된 것을 이 순서로 자동으로 쓰고, 모두 없으면 이 프로젝트 폴더 안에만 Chromium을 설치합니다(설치 전에 확인을 받으며, 폴더를 지우면 함께 사라집니다).
 
 ```sh
 git clone https://github.com/yimsemin/imweb-editor-kit.git
 cd imweb-editor-kit
 npm ci
-npm test        # 게시 차단 장치 검증, 모든 항목이 PASS여야 한다(실제 사이트 불필요)
+npm test        # 게시 차단 장치 검증, 모든 항목이 PASS여야 한다(실제 사이트 불필요, 브라우저가 없으면 설치 여부를 묻는다)
 ```
 
 1. 이 폴더에서 에이전트를 연다. Claude Code는 프로젝트 Skill `imweb-editor`와 `playwright-cli`를 자동으로 읽는다. 다른 에이전트는 [AGENTS.md](AGENTS.md)와 [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md)를 먼저 읽게 한다.
-2. 편집기를 연다. **로그인은 열린 Chrome 창에서 직접 한다.** 비밀번호를 에이전트에 알려주지 않는다.
+2. 편집기를 연다. **로그인은 열린 브라우저 창에서 직접 한다.** 비밀번호를 에이전트에 알려주지 않는다. 이 도구 전용 프로필을 쓰므로 새 컴퓨터·새 클론·다른 브라우저에서는 처음 한 번 로그인해야 한다(언어 사이트는 따로).
    ```sh
-   npx playwright-cli open https://<내 사이트>/admin/design
+   npm run open -- https://<내 사이트>/admin/design
    ```
+   `npx playwright-cli open`으로 직접 열면 브라우저 선택과 프로필 분리가 적용되지 않는다. 브라우저를 지정하려면 `--browser=chrome|brave|edge|bundled`.
 3. 에이전트에게 요청한다. 처음에는 **`POC-` 복제 테스트 페이지에서** 시험하고, 실제 페이지는 대상 페이지를 지정해 요청한다.
    > 예: "'테스트 페이지'로 이동해서 소개 문구를 '새 문구'로 바꿔줘."
 4. 결과를 편집기에서 확인하고, 마음에 들면 **직접 '게시하기'를 누른다.**
@@ -117,6 +118,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 편집 동작 본체 |
 | `scripts/publish-guard.js`, `scripts/guard-hook.mjs` | 게시 차단 |
 | `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요) |
+| `scripts/open.mjs`, `scripts/browser.mjs` | 편집기용 브라우저 선택·열기(`npm run open`), 번들 Chromium 설치 |
 | `scripts/test-guard.*` | 차단 장치 자동 검증(`npm test`) |
 | `scripts/release-check.mjs` | CHANGELOG 형식·버전 검사(`npm run check`) |
 

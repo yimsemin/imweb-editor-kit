@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { browserArgs, ensureBrowser } from './browser.mjs';
 
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failed++; };
@@ -18,7 +19,9 @@ check('훅: 게시하기 대상 → 차단', hook({ tool_name: 'Bash', tool_inpu
 check('훅: 일반 영어 단어 publish → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot # publish notes' } }) === 0);
 check('훅: 일반 snapshot → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot' } }) === 0);
 
-const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
+const found = await ensureBrowser(browserArgs(process.argv.slice(2)));
+console.log(`브라우저: ${found.label}`);
+const browser = await chromium.launch({ executablePath: found.executablePath });
 const page = await browser.newPage();
 await page.addInitScript(readFileSync('scripts/publish-guard.js', 'utf8'));
 await page.route('http://guard.test/', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: readFileSync('scripts/test-guard.html', 'utf8') }));
