@@ -20,3 +20,6 @@ coverage/
 *.log
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# 실제 사이트 점검 결과 등 커밋하지 않는 로컬 자료
+local/

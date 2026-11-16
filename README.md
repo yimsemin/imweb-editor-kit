@@ -20,11 +20,13 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 
 | 영역 | 상태 | 현재 가능한 일 | 아직 못 하는 일 |
 | --- | --- | --- | --- |
-| 페이지·텍스트 | ✅ | 페이지 이동, 텍스트 수정(문단 단위 포함), 페이지 복제 백업 | 가로 정렬·글자 크기·색 같은 서식(편집 툴바는 `playwright-cli`로 직접) |
-| 위젯 | ✅ | 이미지·버튼·텍스트·가로선 추가, 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 | 버튼 스타일, 다른 페이지 위젯 붙여넣기 |
-| 갤러리 | ✅ | 이미지 추가·교체·삭제·제목 수정 (`POC-` 테스트 DB, 승인된 `AI-` DB만) | 이미지 장별 제목·순서 변경 |
+| 페이지·텍스트 | ✅ | 페이지 이동, 텍스트 수정(문단 단위 포함), 텍스트 위젯의 HTML(표·사진 격자) 교체·부분 치환, 문구·이미지 주소로 위젯 찾기, 페이지 복제 백업 | 가로 정렬·글자 크기·색 같은 서식(편집 툴바는 `playwright-cli`로 직접) |
+| 위젯 | ✅ | 이미지·버튼·텍스트·가로선 추가(빈 새 페이지의 첫 위젯 포함), 복사, 삭제, 이미지 업로드, 버튼 문구·링크 설정 | 버튼 스타일, 다른 페이지 위젯 붙여넣기 |
+| 갤러리 | ✅ | 이미지 추가·교체·삭제·제목 수정 (`!POC-` 테스트 DB, 승인된 `AI-` DB만), 항목 제목·번호 읽기 | 이미지 장별 제목·순서 변경 |
 | 게시판 | ✅ | 글 작성·수정·삭제 (같은 DB 제한) | — |
+| DB 현황·권한 | ⚠️ | 관리자 콘텐츠 화면 읽기, 위젯과 DB의 짝 찾기(`db-usage`), 게시판·입력폼 위젯 권한 읽기·변경(`db-permission`, 사용자 승인), 삭제 후보 이름 표시(`admin-rename.js`) | DB·게시물 삭제(사용자가 직접), 게시판 목록 이름 변경 자동화, 반복 검증(게시판 권한 6곳·테스트 입력폼 1곳에서 1회씩) |
 | 페이지 설정 | ✅ | URL·제목·설명·링크 미리보기 이미지·메뉴 숨김·검색엔진 차단 등([항목 설명](docs/PAGE-SETTINGS.md)) | 접근 권한·메뉴 링크 변경, 사이트 전체 SEO 설정 |
+| 글로벌(언어 사이트) | ⚠️ | `site-switch`로 언어 사이트 이동, 기준 언어 페이지를 읽어 번역·섹션 재구성, 페이지 SEO·푸터 문구 변경([절차](docs/GLOBAL-SITES.md)) | 사이트 간 섹션 복사, 언어 전환 위젯 추가, 언어 사이트 만들기 |
 | PC·모바일 | ⚠️ | 화면 전환, 섹션 구조 읽기, PC 섹션을 모바일에서 숨김, 모바일 전용 섹션 추가·문구·이미지 수정 | 게시 후 실제 모바일 화면 확인 |
 | 콘텐츠 블록·설정 | ⚠️ | 풀 배너 슬라이드 추가, 코드 위젯(CSS 애니메이션, DB 무관한 것만), 위젯 설정 항목 읽기, 설정 입력칸(예: 모바일 높이) 변경 | 그 밖의 블록 종류, 블록 항목 안의 편집 |
 | 입력폼 | ⚠️ | 위젯 추가 | 제출, 항목 편집 |
@@ -47,21 +49,22 @@ AI 에이전트(Claude Code 등)가 **아임웹 디자인 모드**에서 기존 
 
 ## 시작하기
 
-필요한 것: Node.js 24, Chrome, 아임웹 관리자 계정.
+필요한 것: Node.js 24, 아임웹 관리자 계정. 브라우저는 Chrome·Brave·Edge 중 설치된 것을 이 순서로 자동으로 쓰고, 모두 없으면 이 프로젝트 폴더 안에만 Chromium을 설치합니다(설치 전에 확인을 받으며, 폴더를 지우면 함께 사라집니다).
 
 ```sh
-git clone <이 저장소 주소>
+git clone https://github.com/yimsemin/imweb-editor-kit.git
 cd imweb-editor-kit
 npm ci
-npm test        # 게시 차단 장치 검증, 모든 항목이 PASS여야 한다(실제 사이트 불필요)
+npm test        # 게시 차단 장치 검증, 모든 항목이 PASS여야 한다(실제 사이트 불필요, 브라우저가 없으면 설치 여부를 묻는다)
 ```
 
 1. 이 폴더에서 에이전트를 연다. Claude Code는 프로젝트 Skill `imweb-editor`와 `playwright-cli`를 자동으로 읽는다. 다른 에이전트는 [AGENTS.md](AGENTS.md)와 [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md)를 먼저 읽게 한다.
-2. 편집기를 연다. **로그인은 열린 Chrome 창에서 직접 한다.** 비밀번호를 에이전트에 알려주지 않는다.
+2. 편집기를 연다. **로그인은 열린 브라우저 창에서 직접 한다.** 비밀번호를 에이전트에 알려주지 않는다. 이 도구 전용 프로필을 쓰므로 새 컴퓨터·새 클론·다른 브라우저에서는 처음 한 번 로그인해야 한다(언어 사이트는 따로).
    ```sh
-   npx playwright-cli open https://<내 사이트>/admin/design
+   npm run open -- https://<내 사이트>/admin/design
    ```
-3. 에이전트에게 요청한다. 처음에는 **`POC-` 복제 테스트 페이지에서** 시험하고, 실제 페이지는 대상 페이지를 지정해 요청한다.
+   `npx playwright-cli open`으로 직접 열면 브라우저 선택과 프로필 분리가 적용되지 않는다. 브라우저를 지정하려면 `--browser=chrome|brave|edge|bundled`.
+3. 에이전트에게 요청한다. 처음에는 **`!POC-` 복제 테스트 페이지에서** 시험하고, 실제 페이지는 대상 페이지를 지정해 요청한다.
    > 예: "'테스트 페이지'로 이동해서 소개 문구를 '새 문구'로 바꿔줘."
 4. 결과를 편집기에서 확인하고, 마음에 들면 **직접 '게시하기'를 누른다.**
 
@@ -79,7 +82,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | 위험 | 장치 |
 | --- | --- |
 | 에이전트가 실수로 게시 | 브라우저 안에서 게시 입력(클릭·키·프로그램 호출)을 차단하는 [scripts/publish-guard.js](scripts/publish-guard.js), Claude Code 훅 [scripts/guard-hook.mjs](scripts/guard-hook.mjs), 우회 옵션 거부 설정 |
-| 운영 데이터 변경 | DB 변경은 라이브에 **즉시** 반영되고 되돌릴 수 없어 이름 접두어로 권한을 나눈다: `POC-` 테스트용, `AI-` 사용자가 수정을 허용한 DB(변경마다 승인), 그 밖은 읽기만([규칙](AGENTS.md#db-위젯-안전-규칙)). 실제 페이지는 사용자가 지정한 곳만 편집하고 게시는 사람이 한다 |
+| 운영 데이터 변경 | DB 변경은 라이브에 **즉시** 반영되고 되돌릴 수 없어 이름 접두어로 권한을 나눈다: `!POC-` 테스트용, `AI-` 사용자가 수정을 허용한 DB(변경마다 승인), 그 밖은 읽기만([규칙](AGENTS.md#db-위젯-안전-규칙)). 실제 페이지는 사용자가 지정한 곳만 편집하고 게시는 사람이 한다 |
 | 비밀·실사이트 자료 유출 | 로그인은 사람이 직접. 세션은 `.playwright-cli/`에 저장되며 Git에서 제외. 실제 기업·개인·사이트 정보는 저장소에 올리지 않는다([규칙](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)) |
 
 차단 방식과 한계는 [docs/ABOUT.md](docs/ABOUT.md#안전-모델과-한계).
@@ -92,10 +95,13 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/FOR-AGENTS.md](docs/FOR-AGENTS.md) | 에이전트가 이 도구를 쓰는 절차, 판단 기준, 금지 사항 | AI 에이전트 |
 | [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md) | 작업 절차와 확인된 편집기 구조(Claude Code Skill) | AI 에이전트 |
 | [docs/WIDGETS.md](docs/WIDGETS.md) | 위젯 종류, DB 구조, PC/모바일 구조, 시행착오 | 둘 다 |
+| [docs/ADMIN-DB.md](docs/ADMIN-DB.md) | 관리자 콘텐츠(DB) 화면, DB 현황 점검, 위젯과 DB의 짝 | 둘 다 |
+| [docs/MEMBERS.md](docs/MEMBERS.md) | 회원 가입 차단, 가짜 회원 찾기·정리 | 둘 다 |
 | [docs/PAGE-SETTINGS.md](docs/PAGE-SETTINGS.md) | 페이지(메뉴) 설정 항목의 뜻과 요청별 설정(URL·링크 미리보기·SEO) | 둘 다 |
 | [docs/PAGE-REDESIGN.md](docs/PAGE-REDESIGN.md) | 운영 중인 페이지를 새 자료로 크게 바꾸는 절차(백업·섹션·모바일·확인) | 둘 다 |
+| [docs/GLOBAL-SITES.md](docs/GLOBAL-SITES.md) | 언어 사이트 이동과 기준 언어 페이지에 맞춘 번역·재구성(복사 한계, 번역 규칙, 복제 백업의 DB) | 둘 다 |
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
-| [docs/imweb-editor-kit-brief.md](docs/imweb-editor-kit-brief.md) | 요구사항 원문 | 사람 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 앞으로 지원할 후보(헤더·푸터, 팝업, 글로벌 등)와 항목을 끝낼 때 고칠 곳 | 사람·AI 에이전트 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
 | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`·`develop`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
 | [docs/RELEASING.md](docs/RELEASING.md) | 버전, CHANGELOG 작성 기준, 릴리스 절차 | 사람·AI 에이전트 |
@@ -107,11 +113,13 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | 경로 | 역할 |
 | --- | --- |
 | `.claude/skills/imweb-editor/` | 아임웹 작업 절차 Skill |
+| `.claude/skills/imweb-db-audit/` | DB 현황 점검(읽기 전용) Skill |
 | `.claude/skills/playwright-cli/` | 공식 Playwright Skill(`playwright-cli install --skills`로 설치) |
 | `.playwright/cli.config.json` | 영구 프로필과 게시 차단 스크립트 주입 설정 |
 | `scripts/imweb.mjs`, `scripts/imweb-ops.js`, `scripts/imweb-board.js` | 편집 동작 본체 |
 | `scripts/publish-guard.js`, `scripts/guard-hook.mjs` | 게시 차단 |
-| `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요) |
+| `scripts/poc-repeat*.sh` | 동작 반복 검증(실제 사이트 필요, `sh` 필요: macOS·Linux) |
+| `scripts/open.mjs`, `scripts/browser.mjs` | 편집기용 브라우저 선택·열기(`npm run open`), 번들 Chromium 설치 |
 | `scripts/test-guard.*` | 차단 장치 자동 검증(`npm test`) |
 | `scripts/release-check.mjs` | CHANGELOG 형식·버전 검사(`npm run check`) |
 

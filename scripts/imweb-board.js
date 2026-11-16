@@ -1,6 +1,6 @@
 // 게시판 글 작업(사이트 미리보기 화면). `node scripts/imweb.mjs board-<op> '<json>'`으로 실행한다.
 // 게시물은 사이트의 게시판 DB 에 저장되며, 디자인 '게시' 전에도 서버에 즉시 반영된다.
-// 이 도구가 새로 만든 게시판에서만 쓰도록, 게시판 이름이 'POC-'(테스트) 로 시작하는 경우, 또는 'AI-'(사용자가 수정을 허용한 라이브 DB) 로 시작하고 live:true 인 경우만 허용한다.
+// 이 도구가 새로 만든 게시판에서만 쓰도록, 게시판 이름이 '!POC-'(테스트) 로 시작하는 경우, 또는 'AI-'(사용자가 수정을 허용한 라이브 DB) 로 시작하고 live:true 인 경우만 허용한다.
 // 호출하는 쪽(imweb.mjs)이 미리보기 탭(https://<도메인>/<메뉴 URL>?preview_mode=1)을 열어 두고 이 파일을 실행한다.
 async page => {
   const op = await page.evaluate(() => window.__op);
@@ -9,12 +9,12 @@ async page => {
 
   const assertOwnBoard = async () => {
     const text = await page.evaluate(() => document.body.innerText);
-    if (/POC-/.test(text)) return;
+    if (/!POC-/.test(text)) return;
     if (/AI-/.test(text)) {
       if (op.live !== true) fail('안전장치: AI- 게시판은 라이브 DB다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다');
       return;
     }
-    fail('안전장치: 이 화면의 게시판 이름이 POC- 또는 AI- 로 시작하는지 확인되지 않는다');
+    fail('안전장치: 이 화면의 게시판 이름이 !POC- 또는 AI- 로 시작하는지 확인되지 않는다');
   };
 
   const fillEditor = async ({ subject, body, image, replaceImage }) => {
@@ -25,7 +25,7 @@ async page => {
     if (subject != null) await page.locator('#post_subject').fill(subject);
     if (body != null) {
       await page.locator('.fr-element').click();
-      await page.keyboard.press('Control+End');
+      await page.keyboard.press((await page.evaluate(() => /Mac/i.test(navigator.platform))) ? 'Meta+ArrowDown' : 'Control+End'); // 맥에서는 Control+End 가 문서 끝 이동이 아니다
       await page.keyboard.type(body);
     }
     if (replaceImage) {

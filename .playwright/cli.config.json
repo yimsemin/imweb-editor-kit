@@ -4,7 +4,6 @@
     "isolated": false,
     "userDataDir": "./.playwright-cli/profile",
     "launchOptions": {
-      "channel": "chrome",
       "headless": false
     },
     "contextOptions": {
