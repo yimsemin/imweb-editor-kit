@@ -15,6 +15,8 @@
 | 페이지(메뉴) 설정 항목의 뜻, URL·링크 미리보기·SEO | [PAGE-SETTINGS.md](PAGE-SETTINGS.md) |
 | 운영 중인 페이지를 새 자료로 크게 바꾸는 절차(백업·섹션·모바일·확인) | [PAGE-REDESIGN.md](PAGE-REDESIGN.md) |
 | 언어 사이트 이동, 기준 언어 페이지에 맞춘 번역·재구성 | [GLOBAL-SITES.md](GLOBAL-SITES.md) |
+| 편집기 동작이 막히거나 기능이 불확실할 때 볼 공식 가이드 색인 | [OFFICIAL-GUIDES.md](OFFICIAL-GUIDES.md) |
+| 헤더·푸터·섹션 템플릿·공통 디자인처럼 모든 페이지에 영향 가는 영역의 확인된 사실 | [WIDGETS.md](WIDGETS.md#모든-페이지에-영향-가는-영역) |
 | 브라우저 제어 명령 | `.claude/skills/playwright-cli/SKILL.md` |
 | 검증된 범위와 한계 | [POC-RESULT.md](POC-RESULT.md) |
 
