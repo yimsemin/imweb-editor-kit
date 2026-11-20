@@ -7,6 +7,10 @@ const changelog = readFileSync(fileURLToPath(new URL('CHANGELOG.md', root)), 'ut
 const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('package.json', root)), 'utf8'));
 
 const SECTIONS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security'];
+// 지금 쓰는 절은 넷이다. Deprecated·Security 는 0.3.0 이전 릴리스에만 남은 이력이다.
+const LEGACY = new Set(['Deprecated', 'Security']);
+const LEGACY_MAX = '0.3.0';
+const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 const errors = [];
 const err = (m) => errors.push(m);
 
@@ -39,6 +43,7 @@ for (const part of parts) {
       count = 0;
       const idx = SECTIONS.indexOf(current);
       if (idx < 0) err(`${head}: 허용하지 않는 절 "${current}"`);
+      else if (LEGACY.has(current) && (isUnreleased || cmp(head.slice(1, head.indexOf(']')), LEGACY_MAX) > 0)) err(`${head}: "${current}" 절은 쓰지 않는다(Added·Changed·Removed·Fixed)`);
       else if (idx <= lastOrder) err(`${head}: 절 순서 위반 "${current}" (${SECTIONS.join(' > ')})`);
       else lastOrder = idx;
       continue;
@@ -56,7 +61,6 @@ for (const part of parts) {
 }
 
 // 버전은 내림차순, package.json 은 가장 최근 릴리스(없으면 0.0.0)와 같아야 한다.
-const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 for (let i = 1; i < released.length; i++) if (cmp(released[i - 1], released[i]) <= 0) err(`버전 순서 위반: ${released[i - 1]} 다음에 ${released[i]}`);
 const latest = released[0] || '0.0.0';
 if (pkg.version !== latest) err(`package.json 버전(${pkg.version})이 최신 릴리스(${latest})와 다르다`);
