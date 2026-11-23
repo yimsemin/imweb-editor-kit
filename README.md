@@ -105,7 +105,7 @@ node scripts/imweb.mjs edit-text '{"find":"현재 문구","text":"새 문구"}'
 | [docs/POC-RESULT.md](docs/POC-RESULT.md) | 검증 결과, 효율 비교, 확인하지 못한 것 | 사람 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 앞으로 지원할 후보(헤더·푸터, 팝업, 글로벌 등)와 항목을 끝낼 때 고칠 곳 | 사람·AI 에이전트 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 기여·이슈 방법, 자료 공개 주의 | 사람 |
-| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`·`develop`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
+| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | 브랜치 모델(`main`), 커밋·PR·병합 규칙 | 사람·AI 에이전트 |
 | [docs/RELEASING.md](docs/RELEASING.md) | 버전, CHANGELOG 작성 기준, 릴리스 절차 | 사람·AI 에이전트 |
 | [CHANGELOG.md](CHANGELOG.md) | 버전별 변경 이력 | 사람 |
 | [AGENTS.md](AGENTS.md) | 이 저장소를 개발하는 에이전트용 규칙 | AI 에이전트 |

@@ -53,17 +53,14 @@
 
 사용자가 릴리스를 지시했을 때만 진행한다. 버전 번호는 에이전트가 제안하고 사용자가 확정한다.
 
-1. `develop`에서 `chore/release-<버전>` 브랜치를 만든다.
+1. `main`에서 `chore/release-<버전>` 브랜치를 만든다.
 2. `CHANGELOG.md`에서 `## [Unreleased]` 아래 내용을 `## [<버전>] - YYYY-MM-DD` 섹션으로 옮기고(맨 위에 한 줄 요약), 새 빈 `## [Unreleased]`를 위에 둔다. `package.json`의 `version`을 같은 값으로 바꾼다(`npm install --package-lock-only`로 `package-lock.json`도 맞춘다).
-3. `npm test`와 `npm run check`를 실행하고 `chore: release v<버전>` 커밋으로 `develop`에 PR한다(rebase merge).
-4. `develop` → `main` 릴리스 PR을 연다(merge commit). 본문은 해당 버전의 CHANGELOG 섹션이다.
-   `develop`에 다음 버전 작업이 이미 섞여 있으면 릴리스 커밋에서 `chore/release-<버전>` 브랜치를 그대로 `main`으로 PR하고, 릴리스 커밋 뒤의 작업은 `[Unreleased]`에 남겨 다음 릴리스로 보낸다.
-5. 병합된 `main` 커밋에 태그를 붙이고 GitHub Release를 만든다. 본문은 CHANGELOG의 해당 섹션이고, 배포 파일은 첨부하지 않는다.
+3. `npm test`와 `npm run check`를 실행하고 `chore: release v<버전>` 커밋으로 `main`에 PR한다(squash merge). 본문은 해당 버전의 CHANGELOG 섹션이다(`?template=release.md`).
+4. 병합된 `main` 커밋에 태그를 붙이고 GitHub Release를 만든다. 본문은 CHANGELOG의 해당 섹션이고, 배포 파일은 첨부하지 않는다.
    ```sh
    git tag -a v<버전> -m "v<버전>" <릴리스 PR의 main 병합 커밋>
    git push origin v<버전>
    gh release create v<버전> --verify-tag --title "v<버전>" --notes-file <본문 파일>
    ```
-6. `main`의 릴리스 병합 커밋을 `develop`에도 반영해 두 브랜치의 버전을 맞춘다.
 
 푸시·PR·병합·태그·Release 생성은 각각 명시적 요청이 있어야 한다([AI 에이전트 권한](GIT-WORKFLOW.md#ai-에이전트-권한)).

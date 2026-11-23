@@ -1,4 +1,4 @@
-<!-- 제목은 커밋 제목 형식: `<type>: <영어 명령형 요약>`. 이 PR은 develop 으로 연다. 규칙은 docs/GIT-WORKFLOW.md -->
+<!-- 제목은 커밋 제목 형식: `<type>: <영어 명령형 요약>`. 이 PR은 main 으로 연다(squash). 규칙은 docs/GIT-WORKFLOW.md -->
 
 ## 요약
 
