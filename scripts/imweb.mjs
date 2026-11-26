@@ -4,6 +4,7 @@
 //     edit-text   '{"find":"현재 문구","text":"새 문구","which":"first|last"}'  (위젯 전체 문구를 교체한다. 같은 문구가 여럿이면 which. 반복(헤더·푸터) 섹션은 제외. text 를 빼면 편집 상태로 멈춘다)
 //     add-widget  '{"type":"image|button|text|hr|gallery|board" 또는 "label":"패널의 위젯 이름","near":"같은 섹션 위젯의 문구 또는 ID"}'  (갤러리는 !POC- 이름이 자동으로 붙는다) (위젯이 없는 빈 섹션에 넣으려면 near 대신 "section":"s…")
 //     edit-para   '{"id":"w…","from":"현재 문단 글(일부)","to":"새 글","through_end":true}'  (문단 하나만 바꿔 스타일 유지. through_end 는 그 문단부터 위젯 끝까지 교체. 줄바꿈은 \n)
+//     edit-style  '{"id":"w…","find":"문단 글(일부)","align":"left|center|right|justify","size":32,"color":"#cc0000","bold":true}'  (글은 두고 문단 서식만 변경. find 를 빼면 모든 문단. 주어진 항목만 바꾼다)
 //     edit-html   '{"id":"w…","html":"<table>…</table>"}'  (텍스트 위젯 내용을 HTML 로 통째로 교체. 표·이미지·인라인 스타일. 편집기에서 계속 고칠 수 있다)
 //     edit-html   '{"id":"w…","replace":[{"from":"20261020/a.jpg","to":"20261021/b.jpg"}],"all":true}'  (html 대신 replace 로 기존 HTML 의 문자열만 치환. from 은 정확히 1번 나와야 하고 all 이면 1번 이상. 아니면 아무것도 안 바꾸고 실패)
 //     find-widget '{"find":"문구 또는 이미지 주소 일부"}'  (그 문구·갤러리 캡션·이미지 alt/주소가 든 위젯의 ID·종류·섹션·PC/모바일 전용 구분, 읽기 전용)
@@ -12,6 +13,7 @@
 //     delete      '{"id":"w…"}'                        (이 도구가 만든 위젯만)
 //     set-image   '{"id":"w…","file":"경로.png"}'
 //     set-button  '{"id":"w…","text":"문구","url":"https://…"}'
+//     set-button-style '{"id":"w…","style":"normal|sub|custom","text_color":"#ffffff","bg_color":"#1144aa","border_color":"#1144aa","size":"small|medium|large","align":"left|center|right"}'  (주어진 항목만. 색은 custom 의 기본 상태이며 불투명도는 100%. 마우스 오버 색은 바꾸지 않는다)
 //     device      '{"mode":"pc|mobile"}'              (편집 화면 전환, 보기만 바뀜)
 //     device-info '{"widgets":true}'                  (섹션별 PC/모바일 표시 여부와 위젯 종류·ID·텍스트 앞부분(편집용 사본 때문에 같은 문구가 두 번 보일 수 있다), 읽기 전용)
 //     mobile-hide '{"id":"s…","hide":true}'          (모바일 화면에서 PC 섹션 숨김/복원)
@@ -27,14 +29,15 @@
 //     gallery-info '{"id":"w…","design":true}'  (이름·이미지 수·항목 제목과 번호(titles)를 읽는다. design:true 는 디자인 탭을 연 채 둔다. 화면을 보고 표시 방식을 바꿀 때)
 //     gallery-add  '{"id":"w…","file":"경로.png"}'
 //     gallery-link '{"id":"w…","to":"!POC-…"}'            (위젯이 읽는 갤러리 변경. 지금 !POC- 갤러리인 위젯만. 복제로 생긴 빈 '… copy' 갤러리를 원래 DB로 되돌릴 때만 "restore":true)
-//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"!POC-…"}'  (제목·설명은 첫 항목만. AI- 갤러리는 "live":true 필요, 기존 갤러리에 AI- 붙이기는 {"name_new":"AI-…","adopt":true}로 사용자 승인 뒤에만)
+//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"!POC-…"}'  (제목·설명은 "index" 번 항목에, 기본은 첫 항목. !AI- 갤러리는 "live":true 필요, 기존 갤러리에 !AI- 붙이기는 {"name_new":"!AI-…","adopt":true}로 사용자 승인 뒤에만)
+//     gallery-move '{"id":"w…","from":2,"to":0}'  (항목 순서 변경, 0부터. 설정창에 함께 보이는 항목끼리. DB 규칙은 gallery-set 과 같다)
 //   게시판 글(미리보기 화면, 기본 탭은 'tab' 인자로 지정)
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
 //     board-edit   '{"url":"…","idx":"175…","subject":"…","image":"경로.png","replaceImage":true}'
 //     board-delete '{"url":"…","idx":"175…"}'
-//     board-info   '{"url":"…"}'
+//     board-info   '{"url":"…"}'  (글 목록과 게시판 이름(board), 이 도구가 바꿀 수 있는지(writable). 읽기 전용)
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
-// DB 이름 접두어: '!POC-' 는 테스트용(자유롭게 변경), 'AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
+// DB 이름 접두어: '!POC-' 는 테스트용(자유롭게 변경), '!AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -75,7 +78,8 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
   const n = tabs();
   try {
     out = run(op, 'scripts/imweb-board.js');
-    if (op.name === 'board-delete') {
+    // 안전장치가 거부한 삭제는 거부 사유를 그대로 보여 준다(삭제를 시도하면 출력에 스크립트 전체가 실릴 수 있어 오류 문구로만 가린다).
+    if (op.name === 'board-delete' && !/Error: 안전장치/.test(out)) {
       // 삭제하면 페이지가 이동하며 run-code 가 "Execution context was destroyed" 로 끝나거나 confirm 대화상자가
       // CLI 모달로 남을 수 있다. 어느 쪽이든 출력은 믿지 않고, 목록을 다시 읽어 글이 사라졌는지로 판정한다.
       if (/"confirm" dialog/.test(out)) cli('dialog-accept');

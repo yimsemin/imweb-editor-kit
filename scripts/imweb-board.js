@@ -1,20 +1,52 @@
 // 게시판 글 작업(사이트 미리보기 화면). `node scripts/imweb.mjs board-<op> '<json>'`으로 실행한다.
 // 게시물은 사이트의 게시판 DB 에 저장되며, 디자인 '게시' 전에도 서버에 즉시 반영된다.
-// 이 도구가 새로 만든 게시판에서만 쓰도록, 게시판 이름이 '!POC-'(테스트) 로 시작하는 경우, 또는 'AI-'(사용자가 수정을 허용한 라이브 DB) 로 시작하고 live:true 인 경우만 허용한다.
+// 변경은 게시판 이름이 '!POC-'(테스트)로 시작하거나, '!AI-'(사용자가 수정을 허용한 라이브 DB)로 시작하고 live:true 인 경우만 허용한다. 이름은 관리자 게시물 목록에서 확인한다.
 // 호출하는 쪽(imweb.mjs)이 미리보기 탭(https://<도메인>/<메뉴 URL>?preview_mode=1)을 열어 두고 이 파일을 실행한다.
 async page => {
   const op = await page.evaluate(() => window.__op);
   const wait = (ms) => page.waitForTimeout(ms);
   const fail = (m) => { throw new Error(m); };
 
-  const assertOwnBoard = async () => {
-    const text = await page.evaluate(() => document.body.innerText);
-    if (/!POC-/.test(text)) return;
-    if (/AI-/.test(text)) {
-      if (op.live !== true) fail('안전장치: AI- 게시판은 라이브 DB다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다');
-      return;
+  // 화면의 글자(페이지 이름·글 제목에도 접두어가 나올 수 있다)가 아니라 게시판 자체의 이름으로 권한을 정한다.
+  // 화면의 게시판 코드(board_code)를 읽고, 관리자 게시물 목록에서 그 코드의 게시판 이름을 확인한다. 하나로 정해지지 않으면 거부한다.
+  const boardCodes = async () => {
+    const html = await page.content();
+    // 목록 화면은 스크립트의 board_code 값, 글쓰기·수정 화면은 저장 대상인 숨은 입력칸(board_code)에 있다. 둘이 다르면 2개가 되어 거부된다.
+    const inputs = await page.evaluate(() => [...document.querySelectorAll('input[name=board_code]')].map((e) => e.value).filter(Boolean));
+    return [...new Set([...inputs, ...[...html.matchAll(/board_?code["']?\s*[:=,]\s*["']?(b[0-9a-z]{10,})/gi)].map((m) => m[1])])];
+  };
+  const names = new Map();
+  const boardName = async (code) => {
+    if (names.has(code)) return names.get(code);
+    const admin = await page.context().newPage();
+    try {
+      await admin.goto(new URL('/admin/contents/post/list?board_code=' + code, page.url()).href);
+      const heading = admin.frameLocator('iframe[src*=site-content]').locator('[class*="heading_heading"]').first();
+      // 불러오는 동안에는 '전체 게시물'이 보일 수 있어, 다른 이름이 1초 간격으로 두 번 같게 읽힐 때까지 기다린다.
+      let last = null;
+      for (let k = 0; k < 20; k++) {
+        await wait(1000);
+        const now = await heading.textContent({ timeout: 500 }).then((t) => t.trim(), () => null);
+        if (now && now !== '전체 게시물' && now === last) { names.set(code, now); return now; }
+        last = now;
+      }
+      return null;
+    } finally {
+      await admin.close();
     }
-    fail('안전장치: 이 화면의 게시판 이름이 !POC- 또는 AI- 로 시작하는지 확인되지 않는다');
+  };
+  const currentBoard = async () => {
+    const codes = await boardCodes();
+    return { codes: codes.length, name: codes.length === 1 ? await boardName(codes[0]) : null };
+  };
+  const allowed = (name) => /^!POC-/.test(name || '') || (/^!AI-/.test(name || '') && op.live === true);
+
+  const assertOwnBoard = async () => {
+    const b = await currentBoard();
+    if (b.codes !== 1) fail('안전장치: 이 화면의 게시판을 하나로 정할 수 없다(게시판 코드 ' + b.codes + '개)');
+    if (!b.name) fail('안전장치: 관리자 게시물 목록에서 게시판 이름을 확인하지 못했다(관리자 로그인 상태를 확인한다)');
+    if (/^!AI-/.test(b.name) && op.live !== true) fail("안전장치: 게시판 '" + b.name + "' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다");
+    if (!allowed(b.name)) fail("안전장치: 게시판 '" + b.name + "' 는 !POC- 또는 !AI- 로 시작하지 않아 변경하지 않는다");
   };
 
   const fillEditor = async ({ subject, body, image, replaceImage }) => {
@@ -43,6 +75,7 @@ async page => {
     return await page.locator('.fr-element img').count();
   };
   const save = async () => {
+    await assertOwnBoard(); // 글쓰기·수정 화면의 게시판도 같은 조건이어야 저장한다
     await page.locator('button._save_post').click();
     await page.waitForURL(/bmode=view/, { timeout: 15000 });
     await wait(800);
@@ -50,9 +83,9 @@ async page => {
   };
 
   if (op.name === 'board-info') {
-    await assertOwnBoard().catch(() => {});
+    const board = await currentBoard().catch(() => ({ name: null }));
     const posts = await page.evaluate(() => [...document.querySelectorAll('a')].filter((a) => /bmode=view/.test(a.href)).map((a) => ({ idx: new URL(a.href).searchParams.get('idx'), title: a.textContent.trim().slice(0, 40) })));
-    return { ok: true, url: page.url(), posts: [...new Map(posts.map((p) => [p.idx, p])).values()] };
+    return { ok: true, url: page.url(), board: board.name, writable: allowed(board.name), posts: [...new Map(posts.map((p) => [p.idx, p])).values()] };
   }
 
   if (op.name === 'board-write') {
@@ -67,9 +100,10 @@ async page => {
 
   if (op.name === 'board-edit') {
     // {idx, subject?, body?, image?, replaceImage?}  — 글 보기 화면에서 시작한다. 본문 추가는 끝에 이어 쓴다.
-    await assertOwnBoard().catch(() => {});
+    await assertOwnBoard();
     await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`);
     await wait(1500);
+    await assertOwnBoard();
     await page.getByText('수정', { exact: true }).first().click();
     const imgs = await fillEditor(op);
     const r = await save();
@@ -79,6 +113,7 @@ async page => {
 
   if (op.name === 'board-delete') {
     // {idx}: 브라우저 confirm 대화상자를 수락한다.
+    await assertOwnBoard();
     await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`, { waitUntil: 'load' });
     await wait(2000);
     await assertOwnBoard();
