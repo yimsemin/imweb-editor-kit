@@ -19,6 +19,20 @@ check('훅: 게시하기 대상 → 차단', hook({ tool_name: 'Bash', tool_inpu
 check('훅: 일반 영어 단어 publish → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot # publish notes' } }) === 0);
 check('훅: 일반 snapshot → 허용', hook({ tool_name: 'Bash', tool_input: { command: 'npx playwright-cli snapshot' } }) === 0);
 
+const sh = (command) => hook({ tool_name: 'Bash', tool_input: { command } });
+check('훅: 셸로 가드 파일 수정·삭제 → 차단', [
+  "sed -i 's/a/b/' scripts/publish-guard.js",
+  'echo x > scripts/guard-hook.mjs',
+  'rm .playwright/cli.config.json',
+  'cp /tmp/x.json .claude/settings.json',
+].every((c) => sh(c) === 2));
+check('훅: 가드 파일 읽기 → 허용', [
+  'cat scripts/publish-guard.js',
+  'cat scripts/guard-hook.mjs 2>/dev/null',
+  'git diff -- .claude/settings.json > guard.diff',
+  'node scripts/test-guard.mjs',
+].every((c) => sh(c) === 0));
+
 const found = await ensureBrowser(browserArgs(process.argv.slice(2)));
 console.log(`브라우저: ${found.label}`);
 const browser = await chromium.launch({ executablePath: found.executablePath });

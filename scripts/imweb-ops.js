@@ -156,7 +156,7 @@ async page => {
     return (await outerIds()).filter((id) => !ids0.includes(id));
   };
 
-  if (['edit-text', 'edit-para', 'edit-html', 'copy-paste', 'delete', 'add-widget', 'db-rename', 'widget-probe', 'db-permission', 'section-menu', 'widget-clip', 'add-block', 'widget-field', 'set-button', 'set-image', 'gallery-info', 'gallery-set', 'gallery-add'].includes(op.name)) await closePanel();
+  if (['edit-text', 'edit-para', 'edit-html', 'edit-style','copy-paste', 'delete', 'add-widget', 'db-rename', 'widget-probe', 'db-permission', 'section-menu', 'widget-clip', 'add-block', 'widget-field', 'set-button', 'set-button-style', 'set-image','gallery-info', 'gallery-set', 'gallery-move', 'gallery-add'].includes(op.name)) await closePanel();
 
   // ---- 텍스트 --------------------------------------------------------------------------------
   if (op.name === 'edit-text') {
@@ -262,6 +262,54 @@ async page => {
       if (op.to === '' || paras.some((t) => t.includes(op.to))) break;
     }
     return { ok: paras.some((t) => t.includes(op.to)) || op.to === '', id, paras };
+  }
+
+  // 문단의 서식(정렬·글자 크기·색·굵게)만 바꾼다. 글과 다른 서식은 그대로 둔다.
+  if (op.name === 'edit-style') {
+    // {id:'w…', find?:'문단 글(일부)', align?:'left|center|right|justify', size?: px, color?:'#rrggbb', bold?: true|false}
+    // find 를 빼면 위젯의 모든 문단에 적용한다.
+    if (!op.id) fail('id 가 필요하다');
+    if ([op.align, op.size, op.color, op.bold].every((v) => v == null)) fail('align, size, color, bold 중 하나가 필요하다');
+    if (op.align != null && !['left', 'center', 'right', 'justify'].includes(op.align)) fail('align 은 left|center|right|justify');
+    if (op.size != null && !(Number.isFinite(op.size) && op.size >= 8 && op.size <= 200)) fail('size 는 8~200 사이 숫자(px)다');
+    if (op.color != null && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(op.color)) fail('color 는 #rgb 또는 #rrggbb 다');
+    if (op.bold != null && typeof op.bold !== 'boolean') fail('bold 는 true 또는 false 다');
+    const id = outerId(op.id);
+    await enterEdit(id);
+    const done = await page.evaluate(({ id, find, align, size, color, bold }) => {
+      const el = [...document.getElementById(id).querySelectorAll('.fr-element[contenteditable=true], [contenteditable=true]')].find((e) => e.getBoundingClientRect().width > 0);
+      if (!el) return { error: '편집 영역을 찾지 못함' };
+      const blocks = [...el.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li')].filter((p) => p.textContent.trim() && (!find || p.textContent.includes(find)));
+      if (!blocks.length) return { error: '문단을 찾지 못함: ' + (find || '(글이 있는 문단 없음)') };
+      for (const p of blocks) {
+        if (align) p.style.textAlign = align;
+        const props = [size != null && ['font-size', size + 'px'], color != null && ['color', color], bold != null && ['font-weight', bold ? '700' : '400']].filter(Boolean);
+        if (!props.length) continue;
+        // 안쪽 요소에 남은 같은 속성과 굵게 태그는 바깥 값을 덮으므로 먼저 지운다.
+        for (const e of p.querySelectorAll('*')) for (const [name] of props) e.style.removeProperty(name);
+        if (bold != null) for (const b of [...p.querySelectorAll('strong,b')]) b.replaceWith(...b.childNodes);
+        let span = p.childNodes.length === 1 && p.firstElementChild && p.firstElementChild.tagName === 'SPAN' ? p.firstElementChild : null;
+        if (!span) { span = document.createElement('span'); span.append(...p.childNodes); p.append(span); }
+        for (const [name, value] of props) span.style.setProperty(name, value);
+      }
+      el.focus();
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      return { ok: true, count: blocks.length };
+    }, { id, find: op.find, align: op.align, size: op.size, color: op.color, bold: op.bold });
+    await wait(500);
+    await page.mouse.click(70, 600); // 편집 종료(왼쪽 여백)
+    if (!done.ok) fail(done.error);
+    // 편집이 끝난 화면에서 실제로 보이는 값을 읽어 확인한다.
+    let styles = [];
+    for (let k = 0; k < 8; k++) {
+      await wait(500);
+      styles = await page.evaluate(({ id, find }) => [...document.getElementById(id).querySelectorAll('.edit-mode-text :is(p,h1,h2,h3,h4,h5,h6,li)')]
+        .filter((p) => p.textContent.trim() && (!find || p.textContent.includes(find)))
+        .map((p) => { const t = p.querySelector('span') || p; const c = getComputedStyle(t); const hex = '#' + c.color.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join(''); return { align: getComputedStyle(p).textAlign, size: parseFloat(c.fontSize), color: hex, bold: Number(c.fontWeight) >= 600 }; }), { id, find: op.find });
+      const full = (c) => (c.length === 4 ? '#' + [...c.slice(1)].map((x) => x + x).join('') : c).toLowerCase();
+      if (styles.length === done.count && styles.every((s) => (op.align == null || s.align === op.align) && (op.size == null || s.size === op.size) && (op.color == null || s.color === full(op.color)) && (op.bold == null || s.bold === op.bold))) return { ok: true, id, count: done.count, style: styles[0] };
+    }
+    fail('서식이 반영되지 않았다: ' + JSON.stringify(styles[0] || null));
   }
 
   // ---- 복사·삭제 -----------------------------------------------------------------------------
@@ -406,6 +454,100 @@ async page => {
     const shown = await page.evaluate((id) => [...document.querySelectorAll('#' + id + ' .btn')].map((e) => e.textContent.trim()), id);
     const urlNow = op.url != null ? await page.getByPlaceholder('이동될 URL 주소 입력').filter({ visible: true }).first().inputValue() : undefined;
     return { ok: (op.text == null || shown.includes(op.text)) && (op.url == null || urlNow === op.url), id, text: shown[0], url: urlNow };
+  }
+
+  if (op.name === 'set-button-style') {
+    // {id, style?:'normal|sub|custom', text_color?, bg_color?, border_color?: '#rrggbb'(custom 의 기본 상태), size?:'small|medium|large', align?:'left|center|right'}
+    // 위젯의 값만 바꾼다. '버튼 추가·관리'와 공통 디자인 설정(일반·보조 버튼 모양)은 건드리지 않는다.
+    const STYLE = { normal: '일반', sub: '보조', custom: '커스텀' };
+    const SIZE = { small: '작게', medium: '중간', large: '크게' };
+    const ALIGN = { left: '왼쪽', center: '가운데', right: '오른쪽' };
+    const COLORS = { text_color: '텍스트 컬러', bg_color: '배경 컬러', border_color: '테두리 컬러' };
+    const colors = Object.keys(COLORS).filter((k) => op[k] != null);
+    for (const [key, map] of [['style', STYLE], ['size', SIZE], ['align', ALIGN]]) if (op[key] != null && !map[op[key]]) fail(`${key} 는 ${Object.keys(map).join('|')}`);
+    if (colors.some((k) => !/^#[0-9a-f]{6}$/i.test(op[k]))) fail('색은 #rrggbb 다');
+    if (colors.length && op.style != null && op.style !== 'custom') fail('색은 custom 스타일에서만 바꾼다');
+    if (!op.id || (!colors.length && op.style == null && op.size == null && op.align == null)) fail('id 와 style, 색, size, align 중 하나가 필요하다');
+    const id = outerId(op.id);
+    await openMenuById(id, '버튼 설정');
+    await menuClick('버튼 설정');
+    await wait(1500);
+    await page.keyboard.press('Escape'); // 버튼 에디터 모달 닫기
+    await wait(600);
+    const shown = (text) => page.getByText(text, { exact: true }).filter({ visible: true }).first();
+    const press = async (text) => {
+      const el = shown(text);
+      if (!(await el.count())) fail('설정 항목 없음: ' + text);
+      await el.scrollIntoViewIfNeeded();
+      await wait(300);
+      await el.click();
+      await wait(800);
+    };
+    // 접힌 묶음 안의 항목도 '보이는' 것으로 잡히므로 제목 버튼의 펼침 상태를 보고 연다.
+    const expand = async (title) => {
+      const head = page.locator('button[data-component="l-accordion-trigger"]').filter({ hasText: title }).first();
+      if (!(await head.count())) fail('설정 묶음 없음: ' + title);
+      if ((await head.getAttribute('aria-expanded')) !== 'true') { await head.scrollIntoViewIfNeeded(); await head.click(); await wait(800); }
+    };
+    const style = op.style || (colors.length ? 'custom' : null);
+    if (style) await press(STYLE[style]);
+    if (colors.length) {
+      await expand('기본 상태');
+      for (const key of colors) {
+        const label = shown(COLORS[key]);
+        // 패널 아래쪽에는 '위젯 삭제' 버튼이 겹쳐 있어, 항목을 패널 가운데로 올린 뒤 누른다.
+        await label.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await wait(400);
+        const lb = await label.boundingBox();
+        if (!lb || lb.y > 700) fail('색 칸을 누를 수 있는 위치로 올리지 못함: ' + COLORS[key]);
+        await page.mouse.click(lb.x + 60, lb.y + lb.height / 2 + 36); // 이름 아래의 색 칸을 눌러 색 고르기 창을 연다
+        await wait(800);
+        // 색 고르기 창의 '#' 입력칸과 같은 줄의 불투명도(%) 입력칸
+        const picker = await page.evaluate(() => {
+          const out = [];
+          const walk = (root) => { for (const e of root.querySelectorAll('*')) { if (e.shadowRoot) walk(e.shadowRoot); const r = e.getBoundingClientRect(); if (e.tagName === 'INPUT' && r.width > 0 && r.x > 1000 && r.y > 0 && r.bottom < innerHeight) out.push({ value: e.value, x: r.x + r.width / 2, y: r.y + r.height / 2 }); } };
+          walk(document);
+          // 화면 밖의 다른 설정 입력칸과 구분하려고 '색 + 불투명도'가 한 줄에 있는 쌍을 고른다.
+          for (const hex of out.filter((i) => /^#[0-9a-f]{3,8}$/i.test(i.value))) {
+            const alpha = out.find((i) => /^\d{1,3}$/.test(i.value) && Math.abs(i.y - hex.y) < 8 && i.x > hex.x);
+            if (alpha) return { hex, alpha };
+          }
+          return null;
+        });
+        if (!picker) fail('색 입력칸을 찾지 못함: ' + COLORS[key]);
+        // 전체 선택 단축키는 편집기가 받을 수 있어 입력칸을 3번 클릭해 고르고, '#' 없이 입력한 뒤 Enter 로 확정한다.
+        for (const [at, value] of [[picker.hex, op[key].slice(1)], [picker.alpha, '100']]) {
+          await page.mouse.click(at.x, at.y, { clickCount: 3 });
+          await page.keyboard.type(value, { delay: 60 });
+          await wait(400);
+          await page.keyboard.press('Enter');
+          await wait(600);
+        }
+        await shown('디자인').click(); // 색 고르기 창 바깥을 눌러 닫는다
+        await wait(700);
+      }
+    }
+    if (op.size != null || op.align != null) {
+      await expand('공통 설정');
+      if (op.size != null) await press(SIZE[op.size]);
+      if (op.align != null) await press(ALIGN[op.align]);
+    }
+    await wait(800);
+    const now = await page.evaluate((id) => {
+      const b = document.querySelector('#' + id + ' .btn');
+      if (!b) return null;
+      const c = getComputedStyle(b);
+      // 불투명도가 1보다 작은 색(투명 배경 등)은 #rrggbb 로 줄이지 않고 그대로 보고한다.
+      const hex = (v) => (/^rgba\(.*,\s*0(\.\d+)?\)$/.test(v) ? v : '#' + (v.match(/\d+/g) || []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join(''));
+      const r = b.getBoundingClientRect();
+      const w = document.getElementById(id).getBoundingClientRect();
+      const gap = (r.x - w.x) - (w.right - r.right);
+      return { text_color: hex(c.color), bg_color: hex(c.backgroundColor), border_color: hex(c.borderTopColor), height: Math.round(r.height), align: Math.abs(gap) < 20 ? 'center' : gap < 0 ? 'left' : 'right' };
+    }, id);
+    if (!now) fail('버튼을 찾지 못함');
+    const wrong = [...colors.filter((k) => now[k] !== op[k].toLowerCase()), ...(op.align != null && now.align !== op.align ? ['align'] : [])];
+    if (wrong.length) fail(`반영되지 않음: ${wrong.join(', ')} (지금 ${JSON.stringify(now)})`);
+    return { ok: true, id, style: style || undefined, size: op.size, ...now };
   }
 
   // ---- 이미지 --------------------------------------------------------------------------------
@@ -743,18 +885,18 @@ async page => {
 
   // ---- 갤러리(사이트 DB 와 연결됨) ----------------------------------------------------------
   // 갤러리 위젯의 이미지는 사이트 갤러리 DB 에 저장되고, 디자인을 게시하기 전에도 서버에 즉시 반영된다.
-  // DB 이름 접두어가 변경 권한이다. '!POC-': 테스트용(이 도구가 만들고 자유롭게 변경). 'AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
+  // DB 이름 접두어가 변경 권한이다. '!POC-': 테스트용(이 도구가 만들고 자유롭게 변경). '!AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
   // (변경이 곧 라이브 반영이고 되돌릴 수 없다. 사용자의 명시적 승인을 받은 변경에만 인자 live:true 를 넣는다). 그 밖의 이름은 읽기만 한다.
-  // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 'AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
+  // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 '!AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
   const guardGallery = (name, renaming = false) => {
     if (/^!POC-/.test(name)) return;
-    if (/^AI-/.test(name)) {
-      if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
+    if (/^!AI-/.test(name)) {
+      if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
       return;
     }
-    if (renaming && op.adopt === true && /^AI-/.test(op.name_new || '')) return; // 사용자 승인 뒤 이름만 바꿔 AI- 를 붙인다
+    if (renaming && op.adopt === true && /^!AI-/.test(op.name_new || '')) return; // 사용자 승인 뒤 이름만 바꿔 !AI- 를 붙인다
     if (renaming && /^이름 없는 갤러리#\d+$/.test(name)) return;
-    fail(`안전장치: 갤러리 '${name}' 는 !POC- 또는 AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 !POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 AI- 를 붙인다)`);
+    fail(`안전장치: 갤러리 '${name}' 는 !POC- 또는 !AI- 로 시작하지 않아 변경하지 않는다(새로 만든 갤러리는 add-widget 이 !POC- 이름을 붙이고, 실서비스 DB 는 사용자가 승인하면 !AI- 를 붙인다)`);
   };
 
   if (op.name === 'gallery-link') {
@@ -787,11 +929,11 @@ async page => {
     const items = await page.locator(GALLERY_ITEM).count();
     if (op.design) { await clickText('디자인'); await wait(800); return { ok: true, id, name, items, open: true }; } // 디자인 탭을 연 채로 둔다(화면을 확인한 뒤 다음 동작이 닫는다)
     await closeGallery();
-    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^!POC-/.test(name), kind: /^!POC-/.test(name) ? 'poc' : /^AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
+    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^!POC-/.test(name), kind: /^!POC-/.test(name) ? 'poc' : /^!AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
-    // {id, replace?: [{index, file}], remove?: [index...], title?, body?, name_new?}  (이미지 추가는 gallery-add)
+    // {id, replace?: [{index, file}], remove?: [index...], title?, body?, index?, name_new?}  (이미지 추가는 gallery-add. index 는 title·body 를 쓸 항목 번호, 기본 0)
     // index 는 0부터이며 화면 목록 순서다. 새 이미지는 목록 맨 앞에 들어간다. 삭제는 큰 번호부터 처리한다.
     const id = outerId(op.id);
     const name = await openGallery(id);
@@ -801,6 +943,7 @@ async page => {
     const sel = page.locator(GALLERY_ITEM);
     const before = await sel.count();
     const done = {};
+    if (op.index != null && !(Number.isInteger(op.index) && op.index >= 0 && op.index < before && !(op.remove || []).length)) { await closeGallery(); fail(`index 는 0~${before - 1} 의 정수이며 remove 와 함께 쓰지 않는다`); }
     for (const r of (op.replace || [])) {
       await sel.nth(r.index).locator('.btn_update_image input[type=file]').setInputFiles(r.file);
       await wait(3500);
@@ -819,7 +962,7 @@ async page => {
       await page.keyboard.press('Tab');
     }
     if (op.title != null || op.body != null) {
-      await sel.first().click();
+      await sel.nth(op.index || 0).click(); // 제목·설명을 쓸 항목(기본은 첫 항목)
       await wait(500);
       if (op.title != null) { await page.locator('input._subject').filter({ visible: true }).first().fill(op.title); await page.keyboard.press('Tab'); }
       if (op.body != null) { await page.locator('input._body').filter({ visible: true }).first().fill(op.body); await page.keyboard.press('Tab'); }
@@ -827,6 +970,41 @@ async page => {
     const after = await sel.count();
     await closeGallery();
     return { ok: true, id, name, before, after, replaced: done.replaced, removed: done.removed };
+  }
+
+  if (op.name === 'gallery-move') {
+    // {id, from, to, live?}: from 번 항목을 to 번 자리로 끌어 옮긴다(0부터, 설정창 목록 순서). 사이의 항목은 한 칸씩 밀린다.
+    if (![op.from, op.to].every((n) => Number.isInteger(n) && n >= 0)) fail('from, to 는 0 이상의 정수다');
+    const id = outerId(op.id);
+    const name = await openGallery(id);
+    guardGallery(name);
+    const sel = page.locator(GALLERY_ITEM);
+    const order = () => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => (e.className.match(/_item_(\w+)/) || [])[1]), GALLERY_ITEM);
+    const before = await order();
+    if (op.from >= before.length || op.to >= before.length) { await closeGallery(); fail(`항목은 ${before.length}개다(번호 0~${before.length - 1})`); }
+    if (op.from === op.to) { await closeGallery(); return { ok: true, id, name, moved: false }; }
+    const expected = [...before];
+    expected.splice(op.to, 0, ...expected.splice(op.from, 1));
+    await sel.nth(op.to).scrollIntoViewIfNeeded();
+    await wait(300);
+    const a = await sel.nth(op.from).boundingBox();
+    const b = await sel.nth(op.to).boundingBox();
+    const listBottom = await page.evaluate(() => { const l = [...document.querySelectorAll('._image_list')].find((e) => e.getBoundingClientRect().width > 0); return l ? l.parentElement.getBoundingClientRect().bottom : innerHeight; });
+    if (!a || !b || [a, b].some((r) => r.y < 0 || r.y + r.height / 2 > listBottom)) { await closeGallery(); fail('두 항목이 설정창에 함께 보이지 않는다. 가까운 번호로 나눠 옮긴다'); }
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await wait(200);
+    // 앞으로 옮길 때는 대상의 왼쪽, 뒤로 옮길 때는 오른쪽에 놓는다.
+    await page.mouse.move(b.x + b.width * (op.from > op.to ? 0.2 : 0.8), b.y + b.height / 2, { steps: 20 });
+    await wait(500);
+    await page.mouse.up();
+    await wait(2000);
+    await closeGallery();
+    await openGallery(id); // 다시 열어 저장된 순서를 확인한다
+    const after = await order();
+    await closeGallery();
+    if (after.join() !== expected.join()) fail(`순서가 예상과 다르다(옮긴 항목의 지금 번호: ${after.indexOf(before[op.from])})`);
+    return { ok: true, id, name, moved: true, from: op.from, to: op.to };
   }
 
   if (op.name === 'gallery-add') {
@@ -880,27 +1058,39 @@ async page => {
     if (!box) fail(`트리에 없음: ${op.title}`);
     const cy = box.y + box.height / 2;
     // ⋮ 메뉴는 토글이라 이미 열려 있으면 닫힌다. 열린 메뉴가 보이면 누르지 않고, 안 열리면 최대 3번 시도한다.
-    // 항목에 마우스를 올리면 ⋮(x≈214)와 + (x≈235, 하위 메뉴 추가)가 나란히 뜬다. + 를 누르면 페이지가 생기므로 후보에 넣지 않는다.
-    const MORE_X = [214, 200, 214];
+    // 항목에 마우스를 올리면 ⋮ 와 + (하위 메뉴 추가)가 나란히 뜬다. 위치가 화면에 따라 밀려 좌표로 누르면 + 가 눌려 페이지가 생길 수 있으므로 같은 줄의 ⋮ 버튼 요소만 누른다.
+    const findMore = async () => {
+      for (const e of await page.locator('button[class*="context-menu-button"]').all()) {
+        const b = await e.boundingBox();
+        if (b && b.x < 330 && Math.abs(b.y + b.height / 2 - cy) < 12) return b;
+      }
+      return null;
+    };
     let settingsBox = null;
     const findSettings = async () => {
       for (const e of await page.getByText('설정', { exact: true }).all()) {
         const b = await e.boundingBox();
-        if (b && b.x > 180 && b.x < 330 && b.y > cy - 20) return b;
+        if (b && b.x > 180 && b.x < 330 && Math.abs(b.y - cy) < 180) return b; // 화면 아래쪽 항목은 메뉴가 위로 밀려 뜬다
       }
       return null;
     };
+    // 다른 항목의 메뉴가 열려 있으면 그 페이지의 설정이 열리므로 먼저 닫는다.
+    if (await findSettings()) { await page.keyboard.press('Escape'); await wait(500); }
     for (let i = 0; i < 3 && !settingsBox; i++) {
       settingsBox = await findSettings();
       if (settingsBox) break;
       await page.mouse.move(box.x + 60, cy);
       await wait(500);
-      await page.mouse.click(MORE_X[i], cy);
+      const more = await findMore();
+      if (!more) continue;
+      await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
       await wait(900);
     }
     if (!settingsBox) fail('설정 메뉴를 열지 못함');
     await page.mouse.click(settingsBox.x + settingsBox.width / 2, settingsBox.y + settingsBox.height / 2);
     await page.locator('#cocoaModal input._page_title').waitFor({ timeout: 8000 });
+    const opened = (await page.locator('#cocoaModal input._name').inputValue()).trim();
+    if (opened !== op.title) { await closeModal(); fail(`다른 페이지의 설정창이 열렸다: ${opened}`); }
     // 옵션 체크박스는 순서가 바뀔 수 있어 라벨 문구로 찾는다(정확히 일치).
     const LABELS = { hidden: '메뉴 숨김', top_hidden: '상단 숨김', bottom_hidden: '하단 숨김', repeat_hidden: '반복 섹션 숨김', first_child: '접근시 첫 번째 하위 메뉴로 이동', no_pulldown: '풀다운 메뉴 사용안함', noindex: '이 페이지 검색엔진 차단' };
     const checks = Object.keys(LABELS);
