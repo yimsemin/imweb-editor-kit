@@ -29,15 +29,16 @@
 //     gallery-info '{"id":"w…","design":true}'  (이름·이미지 수·항목 제목과 번호(titles)를 읽는다. design:true 는 디자인 탭을 연 채 둔다. 화면을 보고 표시 방식을 바꿀 때)
 //     gallery-add  '{"id":"w…","file":"경로.png"}'
 //     gallery-link '{"id":"w…","to":"!POC-…"}'            (위젯이 읽는 갤러리 변경. 지금 !POC- 갤러리인 위젯만. 복제로 생긴 빈 '… copy' 갤러리를 원래 DB로 되돌릴 때만 "restore":true)
-//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"remove":[1],"title":"…","body":"…","name_new":"!POC-…"}'  (제목·설명은 "index" 번 항목에, 기본은 첫 항목. !AI- 갤러리는 "live":true 필요, 기존 갤러리에 !AI- 붙이기는 {"name_new":"!AI-…","adopt":true}로 사용자 승인 뒤에만)
+//     gallery-set  '{"id":"w…","replace":[{"index":0,"file":"경로.png"}],"title":"…","body":"…","name_new":"!POC-…"}'  (제목·설명은 "index" 번 항목에, 기본은 첫 항목. !AI- 갤러리는 "live":true 필요, 기존 갤러리에 !AI- 붙이기는 {"name_new":"!AI-…","adopt":true}로 사용자 승인 뒤에만)
+//     gallery-set  '{"id":"w…","remove":[1],"deleteApproval":{"db":"!POC-갤러리","ids":["g…"]}}'  (삭제 승인 뒤 실행. gallery-info의 entries에서 remove와 같은 순서로 승인된 항목 ID를 넣는다)
 //     gallery-move '{"id":"w…","from":2,"to":0}'  (항목 순서 변경, 0부터. 설정창에 함께 보이는 항목끼리. DB 규칙은 gallery-set 과 같다)
 //   게시판 글(미리보기 화면, 기본 탭은 'tab' 인자로 지정)
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
 //     board-edit   '{"url":"…","idx":"175…","subject":"…","body":"본문 끝에 추가할 문구","image":"경로.png","replaceImage":true}'
-//     board-delete '{"url":"…","idx":"175…"}'
+//     board-delete '{"url":"…","idx":"175…","deleteApproval":{"db":"!POC-게시판","ids":["175…"]}}'  (삭제 승인 뒤 실행)
 //     board-info   '{"url":"…"}'  (글 목록과 게시판 이름(board), 이 도구가 바꿀 수 있는지(writable). 읽기 전용)
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
-// DB 이름 접두어: '!POC-' 는 테스트용(자유롭게 변경), '!AI-' 는 사용자가 에이전트의 수정을 허용한 라이브 DB(변경마다 사용자의 명시적 승인과 "live":true 필요, 되돌릴 수 없음). 그 밖의 DB 는 읽기만 한다.
+// DB 이름 접두어: '!POC-' 는 테스트용, '!AI-' 는 사용자가 수정을 허용한 라이브 DB(건별 승인과 "live":true 필요). 삭제는 두 경우 모두 대상·범위 승인 뒤에만 한다.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -87,7 +88,7 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
       const checkOutput = run({ name: 'board-info', url: op.url }, 'scripts/imweb-board.js');
       let check;
       try { check = JSON.parse(result(checkOutput)); } catch { /* 게시판 목록을 확인하지 못함 */ }
-      if (!check?.ok || !check.board || !Array.isArray(check.posts)) {
+      if (!check?.ok || check.board !== op.deleteApproval?.db || !Array.isArray(check.posts)) {
         out = '### Error\nError: 게시판 목록을 다시 읽지 못해 삭제를 확인할 수 없다';
       } else if (check.posts.some(({ idx }) => String(idx) === String(op.idx))) {
         out = '### Error\nError: 글이 아직 남아 있다';
