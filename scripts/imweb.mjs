@@ -33,7 +33,7 @@
 //     gallery-move '{"id":"w…","from":2,"to":0}'  (항목 순서 변경, 0부터. 설정창에 함께 보이는 항목끼리. DB 규칙은 gallery-set 과 같다)
 //   게시판 글(미리보기 화면, 기본 탭은 'tab' 인자로 지정)
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
-//     board-edit   '{"url":"…","idx":"175…","subject":"…","image":"경로.png","replaceImage":true}'
+//     board-edit   '{"url":"…","idx":"175…","subject":"…","body":"본문 끝에 추가할 문구","image":"경로.png","replaceImage":true}'
 //     board-delete '{"url":"…","idx":"175…"}'
 //     board-info   '{"url":"…"}'  (글 목록과 게시판 이름(board), 이 도구가 바꿀 수 있는지(writable). 읽기 전용)
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
@@ -84,10 +84,16 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
       // CLI 모달로 남을 수 있다. 어느 쪽이든 출력은 믿지 않고, 목록을 다시 읽어 글이 사라졌는지로 판정한다.
       if (/"confirm" dialog/.test(out)) cli('dialog-accept');
       cli('goto', op.url);
-      const check = result(run({ name: 'board-info', url: op.url }, 'scripts/imweb-board.js'));
-      out = check.includes(`"idx":"${op.idx}"`)
-        ? '### Error\nError: 글이 아직 남아 있다'
-        : `### Result\n{"ok":true,"deleted":"${op.idx}"}\n###`;
+      const checkOutput = run({ name: 'board-info', url: op.url }, 'scripts/imweb-board.js');
+      let check;
+      try { check = JSON.parse(result(checkOutput)); } catch { /* 게시판 목록을 확인하지 못함 */ }
+      if (!check?.ok || !check.board || !Array.isArray(check.posts)) {
+        out = '### Error\nError: 게시판 목록을 다시 읽지 못해 삭제를 확인할 수 없다';
+      } else if (check.posts.some(({ idx }) => String(idx) === String(op.idx))) {
+        out = '### Error\nError: 글이 아직 남아 있다';
+      } else {
+        out = `### Result\n${JSON.stringify({ ok: true, deleted: String(op.idx) })}\n###`;
+      }
     }
   } finally {
     cli('tab-close', String(n - 1));
