@@ -15,8 +15,8 @@ description: 아임웹 디자인 모드(/admin/design) 홈페이지를 공식 Pl
 
 규칙의 정본은 [AGENTS.md](../../../AGENTS.md)의 "DB 위젯 안전 규칙"이다. 요약:
 
-- **페이지**: 테스트(스킬 검증 포함)는 `!POC-` 이름의 복제 페이지에서 한다. 실제 페이지는 사용자가 대상 페이지를 지정했을 때만 편집하고(이름은 그대로 둔다), 반영 전에 어느 페이지의 무엇을 바꾸는지 알린다.
-- **DB**: 이름 접두어가 권한이다. `!POC-`는 테스트용이라 변경하고, `!AI-`는 사용자가 수정을 허용한 실서비스 DB라 **변경마다 명시적 승인**을 받고 `"live":true`를 넣고, 그 밖의 DB는 읽기만 한다(게시판·입력폼 권한 `db-permission`만 예외: 사용자가 대상 위젯과 값을 지정한 때. AGENTS.md). DB 변경은 게시 전에도 즉시 라이브에 반영되고 되돌릴 수 없다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
+- **페이지**: 테스트는 `!POC-` 페이지에서 한다. 실제 페이지는 사용자가 대상 페이지를 지정했을 때만 편집한다. 기존 메뉴 이름을 바꿀 때는 새 이름까지 지정받는다. 반영 전에 어느 페이지의 무엇을 바꾸는지 알린다.
+- **DB**: AGENTS.md의 접두어·승인 규칙을 따른다. `!AI-` 내용 변경에는 명시적 승인과 `"live":true`가 필요하다. 갤러리 항목·게시글 삭제는 `!POC-`에서도 사용자의 **분명하고 명시적인 승인** 뒤에 한다. 삭제를 포함하는 갤러리·게시판 반복 검증도 같은 조건으로 실행한다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
 - 작업이 끝나도 브라우저는 닫지 않는다(닫으면 로그인 세션이 사라진다).
 - **시작 전 우측 상단 버튼이 회색(변경 없음)이었다면** 에이전트가 만든 시험 변경은 시계 아이콘의 "최근 게시 시점으로 복원"으로 정리해도 된다. 조건과 확인은 [AGENTS.md "임시 변경 복원"](../../../AGENTS.md#임시-변경-복원). 편집기를 열면 먼저 버튼 상태를 기록한다.
 
@@ -55,11 +55,11 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | 링크 미리보기·SEO·URL·메뉴 표시 | 페이지(메뉴) 설정이다. `docs/PAGE-SETTINGS.md`의 "요청 → 설정" 표로 어떤 키를 쓸지 고르고 `page-settings`로 읽은 뒤 바꾼다. 요청에 맞는 옵션이 보이면 먼저 제안한다(예: 이벤트 페이지면 상단·하단 숨김). URL 변경과 `noindex`는 영향이 크니 사용자 확인 뒤에 한다. 사이트 전체 SEO는 관리자 설정이라 사용자에게 안내만 한다. |
 | 페이지 비공개(백업·작업용) | `docs/PAGE-SETTINGS.md` "페이지 비공개": 접근 권한을 '모든 사용자'가 아닌 그룹으로(기본 '로그인 사용자', 사용자에게 확인), URL을 임의의 긴 값으로, 메뉴 숨김·검색 차단. 숫자 URL은 추측 접속에 취약하다. |
 | 페이지 추가 | 새 페이지 만들기는 `docs/WIDGETS.md` "페이지 속성". 테스트 페이지는 `!POC-` 이름에 메뉴 숨김. |
-| 운영 중인 페이지를 새 자료로 크게 바꾸기 | `docs/PAGE-REDESIGN.md` 순서대로: 자료·공개 범위 확인 → 복제 백업(`… 구버전`, 숨김·검색 차단) → 섹션 제작 → 모바일 맞춤 → 미리보기·SEO 확인. 옛 섹션 삭제와 게시는 사용자가 한다(맡긴 경우 제외). |
-| 다른 언어 사이트(글로벌) 페이지를 기준 언어에 맞추기 | `docs/GLOBAL-SITES.md`: `site-switch`로 언어 사이트 이동(로그인 화면이 뜨면 사용자가) → 기준 언어 위젯 HTML을 읽어 번역 → 복제 백업(갤러리 `restore`) → `edit-html`로 섹션 재구성 → SEO·푸터 문구 번역. 사이트 간 복사는 안 된다. 고유명사는 공식 표기를 검색해 확인한다. |
+| 운영 중인 페이지를 새 자료로 크게 바꾸기 | [기존 페이지 단장 절차](../../../docs/PAGE-REDESIGN.md)를 따른다. 디자인을 복제하고, 갤러리 데이터를 바꾸기 전에 독립 백업을 확인한다. 섹션을 만들고 PC·모바일 미리보기와 SEO를 확인한다. 게시는 사용자가 한다. |
+| 다른 언어 사이트(글로벌) 페이지를 기준 언어에 맞추기 | [언어 사이트 작업 절차](../../../docs/GLOBAL-SITES.md)를 따른다. `site-switch`로 이동한 뒤 기준 페이지를 읽어 번역하고 대상 페이지 디자인을 복제해 재구성한다. 갤러리의 `restore`는 기존 DB에 공유 연동한다. 고유명사는 공식 표기를 검색해 확인한다. |
 | 같은 사진·문구를 여러 곳(언어 사이트, PC·모바일)에서 바꾸기 | `find-widget`으로 그 사진·문구가 든 위젯을 모두 찾는다(PC 섹션·모바일 전용 섹션·갤러리를 `kind`·`type`으로 구분). 갤러리면 `gallery-info`의 `titles`로 번호를 정해 `gallery-set`(DB 규칙 적용), 텍스트 위젯 표 안의 사진이면 `edit-html`의 `replace`로 주소만 바꾼다. 모바일 전용 위젯은 모바일 화면에서 바꾼다. 다른 사이트에 올린 이미지의 CDN 주소는 그대로 쓸 수 있다. |
 | 사례·포트폴리오 목록(사진+장소+설명) | 사진이 6장 안팎이면 카드 이미지를 이미지 위젯으로, 많으면 갤러리 DB(`docs/WIDGETS.md` "갤러리 표시 방식과 포트폴리오형 구성"). 빈 섹션 + `add-widget section` → 마지막 항목부터 `gallery-add`·`gallery-set` → `gallery-info design`으로 표시 방식 → 우측 상단 '미리보기' 새 탭으로 실제 모습 확인. 코드 에디터는 쓰지 않는다 |
-| 헤더·푸터·섹션 템플릿·공통 디자인 설정(폰트 등)처럼 모든 페이지에 영향이 가는 영역 | 시험이든 실제 요청이든 먼저 "시험·복원 절차"(아래)를 따른다. 확인된 사실과 미확인 항목은 [WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역), 후보 범위는 ROADMAP R1·R5·R8. 변경은 게시 전 임시 변경이지만 값마다 영향 범위가 다르니, 바꿀 값과 원래 값을 사용자에게 알리고 승인받은 뒤 한다. 푸터·헤더 템플릿 삽입과 반복 섹션 설정은 하지 않는다. |
+| 헤더·푸터·섹션 템플릿·공통 디자인 설정(폰트 등)처럼 모든 페이지에 영향이 가는 영역 | 시험이든 실제 요청이든 먼저 "시험·복원 절차"(아래)를 따른다. 확인된 사실과 미확인 항목은 [WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역), 후보 범위는 [로드맵](../../../docs/ROADMAP.md#남은-일)의 B8·D1·D3. 변경은 게시 전 임시 변경이지만 값마다 영향 범위가 다르니, 바꿀 값과 원래 값을 사용자에게 알리고 승인받은 뒤 한다. 푸터·헤더 템플릿 삽입과 반복 섹션 설정은 하지 않는다. |
 | 사이트 공통 코드(Header/Footer Code)·사이트 대표 제목·설명 | 관리자 설정 화면이라 사용자에게 안내만 한다. 저장하지 않고 읽기만 한다. 저장의 반영 시점이 확인되지 않았다([WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역)). |
 | 글자 크기·색·정렬, 버튼 모양 | `edit-style`, `set-button-style`. 사이트 전체 버튼·글꼴(공통 디자인 설정)은 위의 "모든 페이지에 영향" 규칙을 따른다. |
 | 게시했는데 잘 보이는지 확인 | 사용자가 게시한 뒤 `check-live.mjs`에 바꾼 문구를 `--expect`·`--absent`로 준다. 문제가 있거나 배치를 봐야 하면 `--shots` 그림을 본다. |
@@ -87,30 +87,39 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 
 | 구분 | 내용 |
 | --- | --- |
-| 한다 | [README 기능 현황](../../../README.md#기능-현황) 표의 "현재 가능한 일" 열 |
+| 한다 | [로드맵 기능표](../../../docs/ROADMAP.md#기능표)에서 제공 또는 일부 제공으로 표시한 범위 |
 | 사용자가 직접 | 로그인, **게시하기**, 사이트 전체 SEO·기본 설정(관리자 페이지), 쇼핑·예약 활성화, 관리자 화면의 DB 정리 |
 | 거절하고 알림 | 반복 섹션 설정, `!POC-`·`!AI-`가 아닌 DB 수정, 사용자 승인 없는 `!AI-` DB 수정 |
-| 아직 못 한다(필요하면 `playwright-cli`로 직접 하고 문서에 남긴다) | [README 기능 현황](../../../README.md#기능-현황) 표의 "아직 못 하는 일" 열 |
+| 아직 못 한다(안전 규칙 안에서 필요하면 `playwright-cli`로 직접 하고 문서에 남긴다) | [로드맵](../../../docs/ROADMAP.md#남은-일)의 미개발 동작 |
 
 ## 동작 목록
 
-모든 명령은 `node scripts/imweb.mjs <동작> '<JSON>'`이고 `{"ok":true,…}`를 출력한다.
+[로드맵 기능표](../../../docs/ROADMAP.md#기능표)의 코드로 명령과 절차를 찾는다. 개별 동작은 `node scripts/imweb.mjs <동작> '<JSON>'`으로 실행한다. 별도 스크립트와 편집기 절차는 표에 표시했다.
 
-| 영역 | 동작 |
-| --- | --- |
-| 이동·텍스트 | `goto-page`, `edit-text`(위젯 전체 교체), `edit-para`(문단 하나만 교체, 스타일 유지), `edit-style`(문단 정렬·글자 크기·색·굵기), `edit-html`(텍스트 위젯에 표·이미지 HTML 통째로 넣기, `replace`로 문자열만 치환) |
-| 찾기·사이트 | `find-widget`(문구·이미지 주소가 든 위젯 ID·종류·섹션, 읽기 전용), `site-switch`(언어 사이트 편집기로 이동) |
-| 위젯 | `add-widget`(`type` 또는 패널 이름 `label`), `copy-paste`, `delete`, `set-image`, `set-button`, `set-button-style`(스타일·색·크기·정렬) |
-| 블록·설정 | `add-block`(콘텐츠 블록), `widget-field`(설정 패널 입력칸), `widget-probe`(메뉴·설정창 읽기, 읽기 전용) |
-| 섹션·클립보드 | `section-menu`(복사·붙여넣기·`widget-paste`·삭제·이동·`mobile-add`), `widget-clip` |
-| PC/모바일 | `device`, `device-info`, `mobile-hide` |
-| 갤러리(DB) | `gallery-info`(이름·개수·항목 제목과 번호), `gallery-add`, `gallery-set`(교체·삭제·제목·설명·이름, `index`로 항목 지정), `gallery-move`(순서 변경), `gallery-link`(복제본 복원은 `restore`), `db-rename`(새 DB 위젯 이름을 `!POC-`로) |
-| 게시판·입력폼 권한 | `db-permission`(위젯 설정창의 목록·읽기·글 작성·댓글 권한 한 칸. 입력폼은 `write`만. `to`·`live` 없이 부르면 현재값만 읽는다. 바꾸려면 사용자 승인 뒤 `"live":true`) |
-| 게시판(DB) | `board-info`, `board-write`, `board-edit`, `board-delete` — 사이트 미리보기 주소(`…?preview_mode=1`)가 필요하다 |
-| DB 현황 | 읽기 전용 점검은 Skill `imweb-db-audit`과 `node scripts/db-usage.mjs`(어느 위젯이 어느 DB를 읽는지) |
-| 페이지 설정 | `page-settings`(메뉴명·URL·제목·설명·링크 미리보기 이미지·옵션, 읽기 가능), `current-page` |
-| 반복 검증 | `node scripts/verify.mjs --page="!POC-…" --repeat=3`(갤러리는 `--gallery`, 게시판은 `--board-url` 추가) |
-| 게시 후 확인 | `node scripts/check-live.mjs <공개 주소> --expect="문구" --absent="문구" --links`(읽기 전용, 편집기 불필요) |
+| 코드 | 기능 | 명령·절차 |
+| --- | --- | --- |
+| A1 | 페이지 찾기·이동 | `goto-page`, `current-page` |
+| A2 | 페이지 표시·SEO 설정 | `page-settings`. `set`을 생략하면 읽기 |
+| A3 | 페이지 추가·복제 백업 | 편집기 메뉴에서 [페이지 추가](../../../docs/WIDGETS.md#페이지-속성) 또는 [디자인 복제](../../../docs/PAGE-REDESIGN.md#2-백업하고-시작한다). 독립 갤러리 데이터 복사는 개발 예정 |
+| B1 | 텍스트 위젯 편집 | `edit-text`(전체), `edit-para`(문단), `edit-style`(서식), `edit-html`(전체 또는 `replace` 치환) |
+| B2 | 이미지 위젯 편집 | `set-image` |
+| B3 | 버튼 위젯 편집 | `set-button`, `set-button-style` |
+| B4 | 일반 위젯 찾기·추가·복사·삭제 | `find-widget`, `add-widget`(`type` 또는 `label`), `copy-paste`, `widget-clip`, `section-menu`의 `widget-paste`, `delete` |
+| B5 | 본문 섹션 구성 | `section-menu`의 `empty`, `mobile-add`, `copy`, `paste`, `up`, `down`, `delete` |
+| B6 | PC·모바일 디자인 맞추기 | `device`, `device-info`, `mobile-hide` |
+| B7 | 콘텐츠 블록과 일반 위젯 설정 | `add-block`, `widget-field`, `widget-probe`(설정 읽기), [코드 위젯 절차](../../../docs/PAGE-REDESIGN.md#3-섹션을-만든다) |
+| C1 | 갤러리 이미지 편집 | `gallery-info`, `gallery-add`, `gallery-set`(교체·삭제·제목·설명, `index`로 항목 지정), `gallery-move` |
+| C2 | 갤러리 연동 | `gallery-link`(복제본 연동 복구는 `restore`) |
+| C3 | 게시글 작성·수정·삭제 | `board-info`, `board-write`, `board-edit`, `board-delete`. 사이트 미리보기 주소(`…?preview_mode=1`) 사용 |
+| C4 | DB 위젯 배치·표시 | DB 위젯 `add-widget`, 새 DB에 `!POC-`를 붙이는 `db-rename`, 디자인 탭을 여는 `gallery-info`의 `design` |
+| C5 | DB 현황·이름 관리 | [DB 점검 Skill](../imweb-db-audit/SKILL.md), `node scripts/db-usage.mjs`, [관리자 DB 이름 변경](../../../docs/ADMIN-DB.md#삭제-후보-표시와-관리자-화면의-정리-ui), `gallery-set`의 `name_new`(DB 안전 규칙 적용) |
+| C6 | 게시판·입력폼 권한 변경 | `db-permission`. 입력폼은 `write`만 해당. `to`·`live`를 생략하면 읽기, 변경은 사용자 승인 뒤 `"live":true` |
+| D5 | 기존 언어 사이트 이동·페이지 맞추기 | `site-switch`와 [언어 사이트 작업 절차](../../../docs/GLOBAL-SITES.md#작업-순서) |
+| E1 | 게시 차단 | [가드·훅](../../../docs/ABOUT.md#안전-모델과-한계)과 로컬 `npm test` |
+| E2 | 게시 후 공개 페이지 확인 | `node scripts/check-live.mjs <공개 주소> --expect="문구" --absent="문구" --links`(읽기 전용, 편집기 불필요) |
+| E3 | 편집기 열기·브라우저 선택 | `npm run open -- <편집기 주소>` |
+| E4 | 편집 동작 반복 검증 | `node scripts/verify.mjs --page="!POC-…" --repeat=3`(갤러리는 `--gallery`, 게시판은 `--board-url` 추가) |
+| E5 | 시험 변경 복원 | [임시 변경 복원 규칙](../../../AGENTS.md#임시-변경-복원)에 맞는 경우의 편집기 복원 |
 
 ## 알아 두면 좋은 것
 
