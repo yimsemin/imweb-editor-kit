@@ -16,7 +16,7 @@ description: 아임웹 디자인 모드(/admin/design) 홈페이지를 공식 Pl
 규칙의 정본은 [AGENTS.md](../../../AGENTS.md)의 "DB 위젯 안전 규칙"이다. 요약:
 
 - **페이지**: 테스트는 `!POC-` 페이지에서 한다. 실제 페이지는 사용자가 대상 페이지를 지정했을 때만 편집한다. 기존 메뉴 이름을 바꿀 때는 새 이름까지 지정받는다. 반영 전에 어느 페이지의 무엇을 바꾸는지 알린다.
-- **DB**: AGENTS.md의 접두어·승인 규칙을 따른다. `!AI-` 내용 변경에는 명시적 승인과 `"live":true`가 필요하다. 갤러리 항목·게시글 삭제는 `!POC-`에서도 사용자의 **분명하고 명시적인 승인** 뒤에 한다. 삭제를 포함하는 갤러리·게시판 반복 검증도 같은 조건으로 실행한다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
+- **DB**: AGENTS.md의 접두어·승인 규칙을 따른다. `!AI-` 내용 변경에는 명시적 승인과 `"live":true`가 필요하다. `!POC-`에서도 사용자가 삭제 대상을 명시적으로 승인한 뒤에만 `deleteApproval`에 정확한 DB 이름과 항목 ID를 넣는다. DB 반복 검증은 이번 실행에서 만들 항목의 삭제 범위를 알리고 승인받은 뒤 `--approve-db-cleanup`을 붙인다. 변경 전후에 `gallery-info`·`board-info`로 확인한다.
 - 작업이 끝나도 브라우저는 닫지 않는다(닫으면 로그인 세션이 사라진다).
 - **시작 전 우측 상단 버튼이 회색(변경 없음)이었다면** 에이전트가 만든 시험 변경은 시계 아이콘의 "최근 게시 시점으로 복원"으로 정리해도 된다. 조건과 확인은 [AGENTS.md "임시 변경 복원"](../../../AGENTS.md#임시-변경-복원). 편집기를 열면 먼저 버튼 상태를 기록한다.
 
@@ -115,7 +115,7 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | C5 | DB 현황·이름 관리 | [DB 점검 Skill](../imweb-db-audit/SKILL.md), `node scripts/db-usage.mjs`, [관리자 DB 이름 변경](../../../docs/ADMIN-DB.md#삭제-후보-표시와-관리자-화면의-정리-ui), `gallery-set`의 `name_new`(DB 안전 규칙 적용) |
 | C6 | 게시판·입력폼 권한 변경 | `db-permission`. 입력폼은 `write`만 해당. `to`·`live`를 생략하면 읽기, 변경은 사용자 승인 뒤 `"live":true` |
 | D5 | 기존 언어 사이트 이동·페이지 맞추기 | `site-switch`와 [언어 사이트 작업 절차](../../../docs/GLOBAL-SITES.md#작업-순서) |
-| E1 | 게시 차단 | [가드·훅](../../../docs/ABOUT.md#안전-모델과-한계)과 로컬 `npm test` |
+| E1 | 게시 차단 | [가드·훅](../../../README.md#안전-장치)과 로컬 `npm test` |
 | E2 | 게시 후 공개 페이지 확인 | `node scripts/check-live.mjs <공개 주소> --expect="문구" --absent="문구" --links`(읽기 전용, 편집기 불필요) |
 | E3 | 편집기 열기·브라우저 선택 | `npm run open -- <편집기 주소>` |
 | E4 | 편집 동작 반복 검증 | `node scripts/verify.mjs --page="!POC-…" --repeat=3`(갤러리는 `--gallery`, 게시판은 `--board-url` 추가) |

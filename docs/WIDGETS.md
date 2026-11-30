@@ -140,15 +140,15 @@ DB(갤러리·게시판)는 사이트 단위라 위젯은 읽는 창일 뿐이�
 | 동작 | 명령 | 결과 |
 | --- | --- | --- |
 | 갤러리 위젯 추가 | `add-widget '{"type":"gallery","near":"…","dbName":"!POC-…"}'` | 새 빈 갤러리가 생기고 즉시 `!POC-` 이름이 붙는다(`dbName`을 안 주면 자동). 위치는 옮기지 않는다 |
-| 갤러리 정보 | `gallery-info '{"id":"w…"}'` | 연동 갤러리 이름, 이미지 수, 항목 제목과 번호(`titles`, `gallery-set`의 `index`와 같은 순서. 위젯 화면의 캡션에서 읽어 개수가 안 맞으면 생략), 변경 가능 여부(`safeToEdit`) |
+| 갤러리 정보 | `gallery-info '{"id":"w…"}'` | 연동 갤러리 이름, 이미지 수, 설정창 순서대로 읽은 항목 ID(`entries`), 위젯 화면에서 읽은 제목과 번호(`titles`), 변경 가능 여부(`safeToEdit`). `details:true`를 넣으면 `entries`에 제목과 설명도 포함한다. |
 | 이미지 추가 | `gallery-add '{"id":"w…","file":"…"}'` | 파일 선택창 → CLI upload. 새 이미지는 맨 앞에 들어간다 |
 | 이미지 교체 | `gallery-set '{"id":"w…","replace":[{"index":0,"file":"…"}]}'` | 선택창 없이 숨은 파일 입력에 직접 넣는다 |
-| 이미지 삭제 | `gallery-set '{"id":"w…","remove":[0]}'` | 썸네일의 ⊗ 버튼 |
+| 이미지 삭제 | `gallery-set '{"id":"w…","remove":[0],"deleteApproval":{"db":"!POC-갤러리","ids":["g…"]}}'` | 사용자 승인 뒤 실행한다. `gallery-info`에서 확인한 DB 이름과 항목 ID를 `remove`와 같은 순서로 넣는다. |
 | 제목·설명 | `gallery-set '{"id":"w…","index":2,"title":"…","body":"…"}'` | `index` 번 항목(생략하면 첫 항목)의 제목·설명 |
 | 순서 변경 | `gallery-move '{"id":"w…","from":2,"to":0}'` | 썸네일을 끌어 옮기고 설정창을 다시 열어 순서를 확인한다 |
 | 게시판 글 작성 | `board-write '{"url":"<미리보기 주소>","subject":"…","body":"…","image":"…"}'` | 미리보기 탭에서 작성. 글 번호(`idx`) 반환 |
 | 게시판 글 수정 | `board-edit '{"url":"…","idx":"…","subject":"…","body":"추가할 문구","image":"…","replaceImage":true}'` | 제목을 바꾸고 기존 본문 끝에 문구를 추가하거나 이미지를 교체한다 |
-| 게시판 글 삭제 | `board-delete '{"url":"…","idx":"…"}'` | confirm 대화상자를 수락하고 목록에서 사라졌는지 다시 확인 |
+| 게시판 글 삭제 | `board-delete '{"url":"…","idx":"175…","deleteApproval":{"db":"!POC-게시판","ids":["175…"]}}'` | 사용자 승인 뒤 실행한다. `board-info`에서 확인한 게시판 이름과 글 번호를 넣는다. 삭제 후 목록을 다시 확인한다. |
 
 갤러리·게시판 반복 검증은 시험 항목 삭제를 포함한다. 승인 조건과 명령은 [편집 동작 반복 검증](../README.md#편집-동작이-여전히-되는지-확인), 결과는 [검증 기록](POC-RESULT.md#검증-결과)을 참고한다.
 

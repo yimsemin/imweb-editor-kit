@@ -1,24 +1,29 @@
 // 반복 검증: 편집 동작을 테스트 페이지에서 차례로 실행해 아임웹 화면 변경으로 깨진 동작을 찾는다(실제 사이트 필요).
 // 사용: node scripts/verify.mjs --page="!POC-<용도>" [--repeat=3] [--only=text,widgets,layout,page] [--other="<다른 페이지>"]
 //        [--gallery=<!POC- 갤러리 위젯 ID>] [--board-url="<!POC- 게시판 미리보기 주소>"]
+//        [--approve-db-cleanup]  사용자에게 이번 실행에서 추가하는 이미지·글의 삭제를 승인받은 경우에만 붙인다.
 // 브라우저 세션이 편집기에 열려 있어야 한다(npm run open). 테스트 페이지 이름은 '!POC-' 로 시작해야 한다.
 // 만든 위젯·섹션은 지우고, 바꾼 페이지 제목은 되돌린다. 편집기의 게시 전 변경은 남는다(정리는 AGENTS.md "임시 변경 복원").
-// --gallery·--board-url 은 DB 를 실제로 바꾼다(!POC- DB 만 동작). 끝나면 항목 수가 시작과 같아야 한다.
+// --gallery·--board-url 은 !POC- DB에 시험 항목을 추가한 뒤 지운다. 갤러리의 기존 항목은 내용과 순서를 다시 확인한다.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { crc32, deflateSync } from 'node:zlib';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argv = process.argv.slice(2);
 const arg = (key) => argv.find((a) => a.startsWith(`--${key}=`))?.slice(key.length + 3);
-const usage = (why) => { console.error(`${why}\n사용: node scripts/verify.mjs --page="!POC-<용도>" [--repeat=N] [--only=text,widgets,layout,page] [--other=<페이지>] [--gallery=<위젯 ID>] [--board-url=<주소>]`); process.exit(2); };
+const usage = (why) => { console.error(`${why}\n사용: node scripts/verify.mjs --page="!POC-<용도>" [--repeat=N] [--only=text,widgets,layout,page] [--other=<페이지>] [--gallery=<위젯 ID>] [--board-url=<주소>] [--approve-db-cleanup]`); process.exit(2); };
 
-const unknown = argv.filter((a) => !/^--(page|repeat|only|other|gallery|board-url)=/.test(a));
+const unknown = argv.filter((a) => !/^--(page|repeat|only|other|gallery|board-url)=/.test(a) && a !== '--approve-db-cleanup');
 if (unknown.length) usage(`알 수 없는 인자: ${unknown.join(' ')}`);
 const pageName = arg('page');
 if (!pageName?.startsWith('!POC-')) usage('--page 에는 !POC- 로 시작하는 테스트 페이지 이름이 필요하다');
+const gallery = arg('gallery');
+const url = arg('board-url');
+if ((gallery || url) && !argv.includes('--approve-db-cleanup')) usage('DB 검증은 이번에 만들 이미지·글의 삭제를 사용자가 승인한 뒤 --approve-db-cleanup으로 실행한다');
 const repeat = Number(arg('repeat') || 1);
 if (!Number.isInteger(repeat) || repeat < 1) usage('--repeat 은 1 이상의 정수다');
 const GROUPS = ['text', 'widgets', 'layout', 'page'];
@@ -65,6 +70,12 @@ if (!op('goto-page', { title: pageName }) || !op('current-page', {}, (o) => o.ti
   process.exit(1);
 }
 op('device', { mode: 'pc' });
+
+const validGallery = (o) => /^!POC-/.test(o.name) && Array.isArray(o.entries) && o.entries.length === o.items &&
+  o.entries.every(({ id }) => id) && new Set(o.entries.map(({ id }) => id)).size === o.items;
+const galleryStart = gallery && op('gallery-info', { id: gallery, details: true }, validGallery, 'gallery-info(시험 DB 확인)');
+const boardStart = url && op('board-info', { url }, (o) => /^!POC-/.test(o.board), 'board-info(시험 DB 확인)');
+if ((gallery && !galleryStart) || (url && !boardStart)) process.exit(1);
 
 for (let i = 1; i <= repeat; i++) {
   console.log(`== 반복 ${i}/${repeat}`);
@@ -130,38 +141,54 @@ for (let i = 1; i <= repeat; i++) {
   op('delete', { id }, () => true, 'delete(기준 위젯)');
 }
 
-const gallery = arg('gallery');
-if (gallery) {
-  const start = op('gallery-info', { id: gallery });
-  if (start) {
-    for (let i = 1; i <= repeat; i++) {
-      console.log(`== 갤러리 ${i}/${repeat}`);
-      if (!op('gallery-add', { id: gallery, file: img1 })) break;
-      op('gallery-set', { id: gallery, replace: [{ index: 0, file: img2 }], title: `PoC 제목 ${i}`, body: `설명 ${i}` });
-      if (start.items > 0) {
-        op('gallery-set', { id: gallery, index: 1, title: `PoC 둘째 ${i}` }, () => true, 'gallery-set(항목 번호)');
-        op('gallery-move', { id: gallery, from: 0, to: 1 }, (o) => o.moved, 'gallery-move(뒤로)');
-        op('gallery-move', { id: gallery, from: 1, to: 0 }, (o) => o.moved, 'gallery-move(앞으로)');
+if (galleryStart) {
+  const db = galleryStart.name;
+  const target = { id: gallery, expectedDb: db };
+  const originalIds = galleryStart.entries.map(({ id }) => id);
+  for (let i = 1; i <= repeat; i++) {
+    console.log(`== 갤러리 ${i}/${repeat}`);
+    const created = [];
+    const add = (file) => {
+      const before = [...created, ...originalIds];
+      if (!op('gallery-add', { ...target, file }, (o) => o.items === before.length + 1)) return false;
+      const state = op('gallery-info', { id: gallery }, (o) => validGallery(o) && o.name === db &&
+        !before.includes(o.entries[0]?.id) && isDeepStrictEqual(o.entries.slice(1).map(({ id }) => id), before), 'gallery-info(추가 항목 확인)');
+      if (!state) return false;
+      created.unshift(state.entries[0].id);
+      return true;
+    };
+    const added = add(img1) && add(img2);
+    if (added) {
+      op('gallery-set', { ...target, index: 1, expectedItemId: created[1], title: `PoC 제목 ${i}`, body: `설명 ${i}` });
+      op('gallery-set', { ...target, expectedItemId: created[0], replace: [{ index: 0, file: img1 }] }, (o) => o.replaced === 1, 'gallery-set(이미지 교체)');
+      if (op('gallery-move', { ...target, from: 0, to: 1, expectedIds: created }, (o) => o.moved, 'gallery-move(뒤로)')) {
+        op('gallery-move', { ...target, from: 1, to: 0, expectedIds: created }, (o) => o.moved, 'gallery-move(앞으로)');
       }
-      op('gallery-set', { id: gallery, remove: [0] }, () => true, 'gallery-set(삭제)');
     }
-    op('gallery-info', { id: gallery }, (o) => o.items === start.items, 'gallery-info(개수 유지)');
+    if (created.length) {
+      const current = op('gallery-info', { id: gallery }, (o) => validGallery(o) && o.name === db, 'gallery-info(삭제 대상 확인)');
+      if (current) {
+        const remove = created.map((itemId) => current.entries.findIndex(({ id }) => id === itemId));
+        op('gallery-set', { ...target, remove, deleteApproval: { db, ids: created } }, (o) => o.removed === created.length, 'gallery-set(시험 항목 삭제)');
+      }
+    }
+    const restored = op('gallery-info', { id: gallery, details: true }, (o) => o.name === db &&
+      isDeepStrictEqual(o.entries, galleryStart.entries), 'gallery-info(기존 항목 내용·순서 유지)');
+    if (!added || !restored) break;
   }
 }
 
-const url = arg('board-url');
-if (url) {
-  const start = op('board-info', { url });
-  if (start) {
-    for (let i = 1; i <= repeat; i++) {
-      console.log(`== 게시판 ${i}/${repeat}`);
-      const post = op('board-write', { url, subject: `POC 반복 ${i}`, body: `본문 ${i}`, image: img1 });
-      if (!post) break;
-      op('board-edit', { url, idx: post.idx, subject: `POC 반복 ${i} (수정)`, image: img2, replaceImage: true });
-      op('board-delete', { url, idx: post.idx });
-    }
-    op('board-info', { url }, (o) => o.posts.length === start.posts.length, 'board-info(글 수 유지)');
+if (boardStart) {
+  const target = { url, expectedDb: boardStart.board };
+  for (let i = 1; i <= repeat; i++) {
+    console.log(`== 게시판 ${i}/${repeat}`);
+    const post = op('board-write', { ...target, subject: `POC 반복 ${i}`, body: `본문 ${i}`, image: img1 },
+      (o) => o.idx && !boardStart.posts.some(({ idx }) => String(idx) === String(o.idx)));
+    if (!post) break;
+    op('board-edit', { ...target, idx: post.idx, subject: `POC 반복 ${i} (수정)`, image: img2, replaceImage: true });
+    if (!op('board-delete', { ...target, idx: post.idx, deleteApproval: { db: boardStart.board, ids: [String(post.idx)] } })) break;
   }
+  op('board-info', { url }, (o) => o.board === boardStart.board && isDeepStrictEqual(o.posts, boardStart.posts), 'board-info(기존 글 목록 유지)');
 }
 
 const failed = [...tally].filter(([, t]) => t.fail);

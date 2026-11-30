@@ -888,7 +888,14 @@ async page => {
   // DB 이름 접두어가 변경 권한이다. '!POC-': 테스트용(이 도구가 만들고 자유롭게 변경). '!AI-': 사용자가 에이전트의 수정을 허용한 실서비스 DB
   // (변경이 곧 라이브 반영이고 되돌릴 수 없다. 사용자의 명시적 승인을 받은 변경에만 인자 live:true 를 넣는다). 그 밖의 이름은 읽기만 한다.
   // 이름 바꾸기(name_new)만 새 '이름 없는 갤러리#N' 도 허용한다. 기존 갤러리에 '!AI-' 를 붙이는 일(adopt)은 사용자 승인 뒤 이름만 바꾼다.
+  const galleryEntries = () => page.locator(GALLERY_ITEM).evaluateAll((items) => items.map((el) => ({
+    id: (el.className.match(/_item_(\w+)/) || [])[1],
+    image: el.querySelector('img')?.getAttribute('src') || el.style.backgroundImage ||
+      el.querySelector('[style*="background-image"]')?.style.backgroundImage || '',
+  })));
+  const galleryItem = (id) => page.locator(`${GALLERY_ITEM}._item_${id}`);
   const guardGallery = (name, renaming = false) => {
+    if (op.expectedDb != null && op.expectedDb !== name) fail('안전장치: 갤러리 DB 이름이 시험 대상과 일치하지 않는다');
     if (/^!POC-/.test(name)) return;
     if (/^!AI-/.test(name)) {
       if (op.live !== true) fail(`안전장치: 갤러리 '${name}' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다`);
@@ -928,13 +935,23 @@ async page => {
     const name = await openGallery(id);
     const items = await page.locator(GALLERY_ITEM).count();
     if (op.design) { await clickText('디자인'); await wait(800); return { ok: true, id, name, items, open: true }; } // 디자인 탭을 연 채로 둔다(화면을 확인한 뒤 다음 동작이 닫는다)
+    const entries = await galleryEntries();
+    if (op.details === true) {
+      for (const entry of entries) {
+        if (!entry.id) { await closeGallery(); fail('갤러리 항목 ID를 확인하지 못했다'); }
+        await galleryItem(entry.id).click();
+        await wait(500);
+        entry.title = await page.locator('input._subject').filter({ visible: true }).first().inputValue();
+        entry.body = await page.locator('input._body').filter({ visible: true }).first().inputValue();
+      }
+    }
     await closeGallery();
-    return { ok: true, id, name, items, titles: titles.length === items ? titles : undefined, safeToEdit: /^!POC-/.test(name), kind: /^!POC-/.test(name) ? 'poc' : /^!AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
+    return { ok: true, id, name, items, entries, titles: titles.length === items ? titles : undefined, safeToEdit: /^!POC-/.test(name), kind: /^!POC-/.test(name) ? 'poc' : /^!AI-/.test(name) ? 'ai(live)' : /^이름 없는 갤러리#\d+$/.test(name) ? 'unnamed-new' : 'read-only', unnamedNew: /^이름 없는 갤러리#\d+$/.test(name) };
   }
 
   if (op.name === 'gallery-set') {
     // {id, replace?: [{index, file}], remove?: [index...], title?, body?, index?, name_new?}  (이미지 추가는 gallery-add. index 는 title·body 를 쓸 항목 번호, 기본 0)
-    // index 는 0부터이며 화면 목록 순서다. 새 이미지는 목록 맨 앞에 들어간다. 삭제는 큰 번호부터 처리한다.
+    // index는 0부터이며 화면 목록 순서다. 삭제는 승인된 ID로 항목을 찾는다.
     const id = outerId(op.id);
     const name = await openGallery(id);
     const renameOnly = op.name_new != null && !(op.replace || op.remove || op.title != null || op.body != null);
@@ -943,26 +960,51 @@ async page => {
     const sel = page.locator(GALLERY_ITEM);
     const before = await sel.count();
     const done = {};
-    if (op.index != null && !(Number.isInteger(op.index) && op.index >= 0 && op.index < before && !(op.remove || []).length)) { await closeGallery(); fail(`index 는 0~${before - 1} 의 정수이며 remove 와 함께 쓰지 않는다`); }
+    const remove = op.remove ?? [];
+    if (!Array.isArray(remove) || remove.some((i) => !Number.isInteger(i) || i < 0 || i >= before) || new Set(remove).size !== remove.length) {
+      await closeGallery();
+      fail('안전장치: 삭제할 갤러리 항목 번호를 확인하지 못했다');
+    }
+    if (op.index != null && !(Number.isInteger(op.index) && op.index >= 0 && op.index < before && !remove.length)) { await closeGallery(); fail(`index 는 0~${before - 1} 의 정수이며 remove 와 함께 쓰지 않는다`); }
+    const entries = remove.length || op.expectedItemId != null ? await galleryEntries() : [];
+    const removeIds = remove.map((index) => entries[index]?.id);
+    if (remove.length) {
+      const approval = op.deleteApproval;
+      if (approval?.db !== name || !Array.isArray(approval.ids) || approval.ids.length !== removeIds.length ||
+          removeIds.some((itemId, i) => !itemId || itemId !== approval.ids[i] || entries.filter((entry) => entry.id === itemId).length !== 1)) {
+        await closeGallery();
+        fail('안전장치: 사용자 승인에 기록된 갤러리 이름과 항목 ID가 삭제 대상과 일치해야 한다');
+      }
+    }
+    if (op.expectedItemId != null) {
+      const target = entries[op.index ?? 0]?.id;
+      if (!target || target !== op.expectedItemId || (op.replace || []).some(({ index }) => entries[index]?.id !== target)) {
+        await closeGallery();
+        fail('안전장치: 갤러리 항목 ID가 편집 대상과 일치하지 않는다');
+      }
+    }
     for (const r of (op.replace || [])) {
-      await sel.nth(r.index).locator('.btn_update_image input[type=file]').setInputFiles(r.file);
+      const item = op.expectedItemId ? galleryItem(op.expectedItemId) : sel.nth(r.index);
+      await item.locator('.btn_update_image input[type=file]').setInputFiles(r.file);
       await wait(3500);
     }
     done.replaced = (op.replace || []).length;
-    for (const i of [...(op.remove || [])].sort((a, b) => b - a)) {
-      await sel.nth(i).hover();
+    for (const itemId of removeIds) {
+      const item = galleryItem(itemId);
+      await item.hover();
       await wait(300);
-      await sel.nth(i).locator('i.zmdi-close-circle-o').click();
-      await wait(1200);
+      await item.locator('i.zmdi-close-circle-o').click();
+      await item.waitFor({ state: 'detached', timeout: 5000 });
     }
-    done.removed = (op.remove || []).length;
+    done.removed = removeIds.length;
     if (op.name_new != null) {
       const input = page.locator('input._name').filter({ visible: true }).first();
       await input.fill(op.name_new);
       await page.keyboard.press('Tab');
     }
     if (op.title != null || op.body != null) {
-      await sel.nth(op.index || 0).click(); // 제목·설명을 쓸 항목(기본은 첫 항목)
+      const item = op.expectedItemId ? galleryItem(op.expectedItemId) : sel.nth(op.index ?? 0);
+      await item.click(); // 제목·설명을 쓸 항목(기본은 첫 항목)
       await wait(500);
       if (op.title != null) { await page.locator('input._subject').filter({ visible: true }).first().fill(op.title); await page.keyboard.press('Tab'); }
       if (op.body != null) { await page.locator('input._body').filter({ visible: true }).first().fill(op.body); await page.keyboard.press('Tab'); }
@@ -979,16 +1021,23 @@ async page => {
     const name = await openGallery(id);
     guardGallery(name);
     const sel = page.locator(GALLERY_ITEM);
-    const order = () => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => (e.className.match(/_item_(\w+)/) || [])[1]), GALLERY_ITEM);
+    const order = async () => (await galleryEntries()).map(({ id }) => id);
     const before = await order();
     if (op.from >= before.length || op.to >= before.length) { await closeGallery(); fail(`항목은 ${before.length}개다(번호 0~${before.length - 1})`); }
+    if (op.expectedIds != null && (!Array.isArray(op.expectedIds) || op.expectedIds.length !== 2 ||
+        !before[op.from] || !before[op.to] || op.expectedIds[0] !== before[op.from] || op.expectedIds[1] !== before[op.to])) {
+      await closeGallery();
+      fail('안전장치: 순서를 바꿀 갤러리 항목 ID가 일치하지 않는다');
+    }
     if (op.from === op.to) { await closeGallery(); return { ok: true, id, name, moved: false }; }
     const expected = [...before];
     expected.splice(op.to, 0, ...expected.splice(op.from, 1));
-    await sel.nth(op.to).scrollIntoViewIfNeeded();
+    const from = op.expectedIds ? galleryItem(op.expectedIds[0]) : sel.nth(op.from);
+    const to = op.expectedIds ? galleryItem(op.expectedIds[1]) : sel.nth(op.to);
+    await to.scrollIntoViewIfNeeded();
     await wait(300);
-    const a = await sel.nth(op.from).boundingBox();
-    const b = await sel.nth(op.to).boundingBox();
+    const a = await from.boundingBox();
+    const b = await to.boundingBox();
     const listBottom = await page.evaluate(() => { const l = [...document.querySelectorAll('._image_list')].find((e) => e.getBoundingClientRect().width > 0); return l ? l.parentElement.getBoundingClientRect().bottom : innerHeight; });
     if (!a || !b || [a, b].some((r) => r.y < 0 || r.y + r.height / 2 > listBottom)) { await closeGallery(); fail('두 항목이 설정창에 함께 보이지 않는다. 가까운 번호로 나눠 옮긴다'); }
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);

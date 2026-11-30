@@ -45,8 +45,10 @@ async page => {
     const b = await currentBoard();
     if (b.codes !== 1) fail('안전장치: 이 화면의 게시판을 하나로 정할 수 없다(게시판 코드 ' + b.codes + '개)');
     if (!b.name) fail('안전장치: 관리자 게시물 목록에서 게시판 이름을 확인하지 못했다(관리자 로그인 상태를 확인한다)');
+    if (op.expectedDb != null && op.expectedDb !== b.name) fail('안전장치: 게시판 DB 이름이 시험 대상과 일치하지 않는다');
     if (/^!AI-/.test(b.name) && op.live !== true) fail("안전장치: 게시판 '" + b.name + "' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다");
     if (!allowed(b.name)) fail("안전장치: 게시판 '" + b.name + "' 는 !POC- 또는 !AI- 로 시작하지 않아 변경하지 않는다");
+    return b.name;
   };
 
   const fillEditor = async ({ subject, body, image, replaceImage }) => {
@@ -112,11 +114,19 @@ async page => {
   }
 
   if (op.name === 'board-delete') {
-    // {idx}: 브라우저 confirm 대화상자를 수락한다.
-    await assertOwnBoard();
+    // {idx, deleteApproval}: 목록과 글 보기 화면에서 승인된 게시판을 확인한 뒤 삭제한다.
+    const assertApproved = async () => {
+      const board = await assertOwnBoard();
+      const approval = op.deleteApproval;
+      if (approval?.db !== board || !Array.isArray(approval.ids) || approval.ids.length !== 1 || approval.ids[0] !== String(op.idx)) {
+        fail('안전장치: 사용자 승인에 기록된 게시판 이름과 글 번호가 삭제 대상과 일치해야 한다');
+      }
+    };
+    await assertApproved();
     await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`, { waitUntil: 'load' });
     await wait(2000);
-    await assertOwnBoard();
+    await assertApproved();
+    if (new URL(page.url()).searchParams.get('idx') !== String(op.idx)) fail('안전장치: 현재 글 번호가 삭제 대상과 일치하지 않는다');
     // 삭제 확인은 브라우저 confirm 이다. 핸들러를 켜 둔 채 클릭해야 CLI 가 모달 상태로 멈추지 않는다.
     page.on('dialog', (d) => d.accept().catch(() => {}));
     await page.getByText('지우기', { exact: true }).first().click({ noWaitAfter: true });
