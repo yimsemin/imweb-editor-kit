@@ -35,12 +35,12 @@
 npm ci
 git config core.hooksPath .githooks   # 커밋 형식·비밀 검사 훅(훅 파일이 실행 가능해야 한다)
 git config --local user.email <id>+<계정>@users.noreply.github.com   # 커밋 이메일은 GitHub noreply 주소
-git config --local project.requireNoreply true                        # 다른 주소면 pre-commit 이 막는다
+git config --local ysm.requireNoreply true                            # 다른 주소면 pre-commit 이 막는다
 npm test                              # 가드 검증. 변경 후 반드시 통과
 npm run check                         # CHANGELOG 형식·버전 검사
 ```
 
-- 브랜치는 `main`만 쓰고, 작업은 `feat/`·`fix/`·`docs/`·`chore/` 브랜치를 `main`에서 분기해 `main`으로 PR한다(squash). 커밋·PR·병합은 [Git 작업 규칙](GIT-WORKFLOW.md), 버전과 CHANGELOG는 [릴리스 규칙](RELEASING.md)이 정한다.
+- 브랜치는 `main`만 쓰고, 작업은 `feat/`·`fix/`·`docs/`·`chore/`·`ci/` 브랜치를 `main`에서 분기해 `main`으로 PR한다(squash). 커밋·PR·병합은 [Git 작업 규칙](GIT-WORKFLOW.md), 버전과 CHANGELOG는 [릴리스 규칙](RELEASING.md)이 정한다.
 - 의존성은 `package.json`에만 추가하고 전역 설치를 요구하지 않는다. Windows와 macOS에서 같게 동작해야 한다.
 - 실제 아임웹 사이트가 필요한 검증(`scripts/verify.mjs`)은 본인의 테스트 사이트의 `!POC-` 복제 페이지에서만 돌리고, 결과에 실제 사이트 주소나 개인 데이터를 넣지 않는다.
 - 같은 규칙을 여러 문서에 쓰지 않는다. 정본에 쓰고 링크한다.
