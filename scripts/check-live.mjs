@@ -95,7 +95,10 @@ export async function checkPage(context, url, { expect = [], absent = [], shot }
 
 export async function checkLinks(context, pageUrl, links) {
   const origin = new URL(pageUrl).origin;
-  const targets = [...new Set(links.map((l) => l.split('#')[0]))].filter((l) => l.startsWith(origin) && !SKIP_LINK.test(l));
+  const targets = [...new Set(links.map((l) => l.split('#')[0]))].filter((link) => {
+    const url = URL.parse(link);
+    return url?.origin === origin && /^https?:$/.test(url.protocol) && !SKIP_LINK.test(link);
+  });
   const bad = [];
   for (const link of targets.slice(0, MAX_LINKS)) {
     const status = await context.request.get(link, { timeout: 20000 }).then((r) => r.status(), () => 0);
