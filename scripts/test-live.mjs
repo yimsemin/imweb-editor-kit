@@ -34,7 +34,9 @@ const has = (word) => bad.problems.some((p) => p.includes(word));
 check('게시 후 확인: 깨진 이미지·문구·가로 넘침 발견', has('불러오지 못한') && has('없는 문구') && has('남아 있는 문구') && has('가로 넘침'));
 // context.request 는 route 를 거치지 않으므로 요청 객체만 바꿔 링크 판정을 본다.
 const fake = { request: { get: async (u) => ({ status: () => (u.endsWith('/missing') ? 404 : 200) }) } };
-const links = await checkLinks(fake, 'http://live.test/bad', [...good.links, ...bad.links]);
-check('게시 후 확인: 죽은 링크 발견, 로그아웃 링크는 열지 않음', links.checked === 2 && links.bad.length === 1 && links.bad[0].includes('/missing'));
+const links = await checkLinks(fake, 'http://live.test/bad', [
+  ...good.links, ...bad.links, 'http://live.test.other.test/help', 'blob:http://live.test/download',
+]);
+check('게시 후 확인: 죽은 링크 발견, 외부·로그아웃 링크 제외', links.checked === 2 && links.bad.length === 1 && links.bad[0].includes('/missing'));
 await browser.close();
 process.exit(failed ? 1 : 0);
