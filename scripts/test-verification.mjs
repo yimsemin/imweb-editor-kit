@@ -14,6 +14,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
   let pageReads = 0;
   let deleted = false;
   const sectionScenarios = ['missing-section', 'b5-only', 'mobile-restore-failed'];
+  const bodySections = [{ id: 's-test', kind: 'pc', widgets: [{ id: 'w-test' }], mobileHidden: true }];
   const galleryName = '!POC-갤러리';
   const originalGallery = { id: 'g-existing', title: '기존 제목', body: '기존 설명', image: 'original.png' };
   const images = [{ ...originalGallery }];
@@ -21,6 +22,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
   const boardName = '!POC-게시판';
   const originalPost = { idx: '20', title: '기존 글' };
   const posts = [{ ...originalPost }];
+  let savedPost;
 
   Atomics.wait = () => 'timed-out';
   childProcess.spawnSync = (_executable, [script, command, input]) => {
@@ -51,22 +53,54 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
       case 'device-info':
         if (scenario === 'missing-section') return ok({ device: 'pc', sections: [] });
         if (sectionScenarios.includes(scenario)) {
-          return ok({ device: 'pc', sections: [{ id: 's-test', kind: 'pc', widgets: [{ id: 'w-test' }], mobileHidden: true }] });
+          return ok({ device: mode, sections: bodySections });
         }
         break;
       case 'add-widget':
         if (!sectionScenarios.includes(scenario) || args.type !== 'text') break;
         assert.equal(deleted, false);
         return ok({ created: 'w-test' });
+      case 'widget-clip':
+        assert.equal(scenario, 'b5-only');
+        assert.deepEqual(args, { id: 'w-test', action: 'copy' });
+        return ok();
       case 'mobile-hide':
         assert.equal(scenario, 'mobile-restore-failed');
         assert.equal(mode, 'mobile');
         assert.equal(args.id, 's-test');
         return args.hide ? response({ ok: false }) : ok({ mobileHidden: false });
       case 'section-menu':
+        if (scenario === 'mobile-restore-failed') {
+          assert.equal(mode, 'mobile');
+          if (args.action === 'mobile-add' && args.id === 's-test') {
+            bodySections.push({ id: 's-mobile', kind: 'mobile-only', widgets: [] });
+            return ok({ added: ['s-mobile'] });
+          }
+          assert.deepEqual(args, { id: 's-mobile', action: 'delete' });
+          bodySections.pop();
+          return ok({ removed: ['s-mobile'] });
+        }
         assert.equal(scenario, 'b5-only');
-        if (args.action === 'empty' && args.id === 's-test') return ok({ added: ['s-created'] });
-        if (args.action === 'delete' && args.id === 's-created') return ok({ removed: ['s-created'] });
+        if (args.action === 'widget-paste' && args.id === 's-created') {
+          bodySections.find((s) => s.id === args.id).widgets.push({ id: 'w-source', type: 'text' });
+          return ok({ widgetsAdded: ['w-source'] });
+        }
+        if (args.action === 'copy' && args.id === 's-created') return ok();
+        if (args.action === 'empty' || args.action === 'paste') {
+          assert.equal(args.id, args.action === 'empty' ? 's-test' : 's-created');
+          const id = args.action === 'empty' ? 's-created' : 's-copy';
+          const widgets = args.action === 'paste' ? [{ id: 'w-copy', type: 'text' }] : [];
+          bodySections.push({ id, kind: 'pc', widgets });
+          return ok({ added: [id] });
+        }
+        if (args.action === 'up' && args.id === 's-copy') {
+          bodySections.splice(1, 0, bodySections.pop());
+          return ok();
+        }
+        if (args.action === 'delete' && ['s-created', 's-copy'].includes(args.id)) {
+          bodySections.splice(bodySections.findIndex((s) => s.id === args.id), 1);
+          return ok({ removed: [args.id] });
+        }
         break;
       case 'delete':
         assert.ok(sectionScenarios.includes(scenario));
@@ -113,17 +147,25 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
         return ok();
       }
       case 'board-info':
-        assert.equal(scenario, 'board-ok');
+        assert.ok(['board-ok', 'board-stale-image'].includes(scenario));
+        if (args.idx) {
+          assert.equal(args.idx, '21');
+          assert.equal(args.expectedDb, boardName);
+          return ok({ board: boardName, post: savedPost });
+        }
         return ok({ board: boardName, posts });
       case 'board-write':
         assert.equal(args.expectedDb, boardName);
         posts.unshift({ idx: '21', title: args.subject });
+        savedPost = { idx: '21', body: args.body, images: [args.image] };
         return ok({ idx: '21', imgs: 1 });
       case 'board-edit':
         assert.equal(args.expectedDb, boardName);
         assert.equal(args.idx, '21');
         assert.equal(args.replaceImage, true);
         posts[0].title = args.subject;
+        savedPost.body += args.body;
+        if (scenario !== 'board-stale-image') savedPost.images = [args.image];
         return ok({ idx: '21', imgs: 1 });
       case 'board-delete':
         assert.equal(args.expectedDb, boardName);
@@ -139,7 +181,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
     if (sectionScenarios.includes(scenario)) assert.equal(deleted, true);
     if (scenario === 'db-partial') assert.equal(mode, 'pc');
     if (scenario === 'gallery-ok') assert.deepEqual(images, [originalGallery]);
-    if (scenario === 'board-ok') assert.deepEqual(posts, [originalPost]);
+    if (['board-ok', 'board-stale-image'].includes(scenario)) assert.deepEqual(posts, [originalPost]);
   });
   syncBuiltinESMExports();
 }
@@ -172,7 +214,8 @@ assert.match(notPersisted, /PASS \[A2\] page-settings\(원복값 재조회\)/);
 console.log('PASS 반복 검증: 설정창에서 성공으로 보여도 저장되지 않으면 실패 집계');
 
 const sectionOnly = run('scripts/verify.mjs', 'b5-only', [page, '--only=B5'], 0);
-assert.match(sectionOnly, /\[B5\] PASS 2 \/ FAIL 0/);
+assert.match(sectionOnly, /PASS \[B5\] device-info\(이동한 순서 재조회\)/);
+assert.match(sectionOnly, /PASS \[B5\] device-info\(PC 순서 원복 재조회\)/);
 assert.doesNotMatch(sectionOnly, /\[B6\]/);
 console.log('PASS 반복 검증: B5만 선택하면 모바일 검사를 실행하지 않음');
 
@@ -184,6 +227,7 @@ console.log('PASS 반복 검증: 대상 섹션 누락을 실패로 집계하고 
 
 const mobile = run('scripts/verify.mjs', 'mobile-restore-failed', [page, '--only=B6', '--repeat=2'], 1);
 assert.match(mobile, /PASS \[B6\] mobile-hide\(변경\)/);
+assert.match(mobile, /PASS \[B6\] device-info\(모바일 전용 섹션 배치 재조회\)/);
 assert.match(mobile, /FAIL \[B6\] mobile-hide\(되돌림\)/);
 assert.match(mobile, /PASS \[준비\] delete\(기준 위젯\)/);
 assert.doesNotMatch(mobile, /반복 2\/2/);
@@ -212,9 +256,15 @@ assert.doesNotMatch(missingTrial, /gallery-set\(시험 항목 삭제\)/);
 console.log('PASS 반복 검증: 갤러리 시험 항목이 달라지면 삭제 중단');
 
 const board = run('scripts/verify.mjs', 'board-ok', [page, '--only=C3', '--board-url=https://example.test/board', '--approve-db-cleanup'], 0);
+assert.match(board, /PASS \[C3\] board-info\(저장된 추가 본문·교체 이미지\)/);
 assert.match(board, /PASS \[C3\] board-info\(수정된 글 재조회\)/);
 assert.match(board, /PASS \[C3\] board-info\(기존 글 목록 유지\)/);
 console.log('PASS 반복 검증: 게시글 수정 재조회와 승인된 글만 삭제 후 기존 목록 확인');
+
+const staleImage = run('scripts/verify.mjs', 'board-stale-image', [page, '--only=C3', '--board-url=https://example.test/board', '--approve-db-cleanup'], 1);
+assert.match(staleImage, /FAIL \[C3\] board-info\(저장된 추가 본문·교체 이미지\)/);
+assert.match(staleImage, /PASS \[C3\] board-delete/);
+console.log('PASS 반복 검증: 저장 이미지가 바뀌지 않으면 실패를 기록하고 시험 글 정리');
 
 const db = run('scripts/db-usage.mjs', 'db-partial', ['["!POC-테스트"]'], 1).trim().split('\n').map(JSON.parse);
 assert.equal(db[0].db, null);

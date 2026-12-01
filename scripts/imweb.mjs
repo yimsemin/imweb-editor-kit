@@ -18,6 +18,7 @@
 //     device-info '{"widgets":true}'                  (섹션별 PC/모바일 표시 여부와 위젯 종류·ID·텍스트 앞부분(편집용 사본 때문에 같은 문구가 두 번 보일 수 있다), 읽기 전용)
 //     mobile-hide '{"id":"s…","hide":true}'          (모바일 화면에서 PC 섹션 숨김/복원)
 //     section-menu '{"id":"s…","action":"copy|paste|widget-paste|delete|up|down|empty|mobile-add"}'  (섹션 우클릭 메뉴. widget-paste 는 빈 섹션에 복사한 위젯 붙이기. 섹션 반복은 지원 안 함)
+//     section-template '{"title":"!POC-테스트"}'         (본문이 빈 PC 시험 페이지에 키비주얼 첫 카드 삽입)
 //     widget-clip '{"id":"w…","action":"copy|paste"}'  (같은 화면 안에서만 붙여넣어진다)
 //     add-block   '{"tab":"슬라이드","card":"풀 배너 슬라이드","near":"w…"}'  (콘텐츠 블록 추가. PC 화면, 탭: 레이아웃|프로모션|슬라이드|메뉴|텍스트카드|히어로)
 //     widget-field '{"id":"w…","fields":[{"label":"모바일 높이","value":"480"}]}'  (설정 패널의 입력칸 값 변경. 토글·버튼은 안 됨)
@@ -36,7 +37,7 @@
 //     board-write  '{"url":"https://<도메인>/<메뉴>?preview_mode=1","subject":"…","body":"…","image":"경로.png"}'
 //     board-edit   '{"url":"…","idx":"175…","subject":"…","body":"본문 끝에 추가할 문구","image":"경로.png","replaceImage":true}'
 //     board-delete '{"url":"…","idx":"175…","deleteApproval":{"db":"!POC-게시판","ids":["175…"]}}'  (삭제 승인 뒤 실행)
-//     board-info   '{"url":"…"}'  (글 목록과 게시판 이름(board), 이 도구가 바꿀 수 있는지(writable). 읽기 전용)
+//     board-info   '{"url":"…"}'  (게시판 이름, 변경 가능 여부, 글 목록. idx를 주면 저장된 글 본문과 이미지 주소를 읽는다)
 // 브라우저 세션은 `npx playwright-cli open <편집기 URL>`로 먼저 열어 둔다.
 // DB 이름 접두어: '!POC-' 는 테스트용, '!AI-' 는 사용자가 수정을 허용한 라이브 DB(건별 승인과 "live":true 필요). 삭제는 두 경우 모두 대상·범위 승인 뒤에만 한다.
 import { spawnSync } from 'node:child_process';

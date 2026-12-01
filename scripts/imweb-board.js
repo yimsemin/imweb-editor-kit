@@ -86,6 +86,27 @@ async page => {
 
   if (op.name === 'board-info') {
     const board = await currentBoard().catch(() => ({ name: null }));
+    if (op.idx != null) {
+      const idx = String(op.idx);
+      if (!/^\d+$/.test(idx)) fail('idx에는 글 번호를 지정한다');
+      if (!board.name || (op.expectedDb != null && op.expectedDb !== board.name)) fail('대상 게시판 이름을 확인하지 못했다');
+      const view = new URL(page.url());
+      view.searchParams.set('bmode', 'view');
+      view.searchParams.set('idx', idx);
+      await page.goto(view.href);
+      const content = page.locator('.board_view .board_txt_area.fr-view').filter({ visible: true });
+      await content.first().waitFor({ timeout: 10000 });
+      const actual = new URL(page.url());
+      if (actual.searchParams.get('idx') !== idx || actual.searchParams.get('bmode') !== 'view' ||
+          (await currentBoard()).name !== board.name || await content.count() !== 1) {
+        fail('대상 게시판의 글 보기 화면을 확인하지 못했다');
+      }
+      const saved = await content.evaluate((e) => ({
+        body: e.innerText,
+        images: [...e.querySelectorAll('img')].map((img) => img.currentSrc || img.src).filter(Boolean),
+      }));
+      return { ok: true, url: page.url(), board: board.name, writable: allowed(board.name), post: { idx, ...saved } };
+    }
     const posts = await page.evaluate(() => [...document.querySelectorAll('a')].filter((a) => /bmode=view/.test(a.href)).map((a) => ({ idx: new URL(a.href).searchParams.get('idx'), title: a.textContent.trim().slice(0, 40) })));
     return { ok: true, url: page.url(), board: board.name, writable: allowed(board.name), posts: [...new Map(posts.map((p) => [p.idx, p])).values()] };
   }

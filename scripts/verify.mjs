@@ -102,8 +102,9 @@ const operation = (code) => (name, params = {}, expect = () => true, label = nam
 const op = operation(preparation);
 const galleryOp = operation('C1');
 const boardOp = operation('C3');
-const sections = () => op('device-info', { widgets: true },
-  (o) => o.device === 'pc' && Array.isArray(o.sections))?.sections.filter((s) => !s.repeat);
+const sections = (check = op, device = 'pc', expect = () => true, label = 'device-info') => check('device-info', { widgets: true },
+  (o) => o.device === device && Array.isArray(o.sections) && expect(o.sections.filter((s) => !s.repeat)), label)?.sections.filter((s) => !s.repeat);
+const sectionIds = (items) => items.map(({ id }) => id);
 const isTestPage = (check = op) => check('current-page', {}, (o) => o.title === pageName);
 const pc = (check = op) => check('device', { mode: 'pc' }, (o) => o.device === 'pc', 'device(pc)');
 
@@ -205,10 +206,11 @@ for (let i = 1; i <= repeat; i++) {
     }
   }
 
-  let mobileRestored = true;
+  let layoutRestored = true;
   if (selected.has('B5') || selected.has('B6')) {
     const containsAnchor = (s) => s.kind === 'pc' && !s.repeat && s.widgets?.some((w) => w.id === id);
-    const mine = sections()?.find(containsAnchor);
+    const originalSections = sections();
+    const mine = originalSections?.find(containsAnchor);
     if (!mine) {
       for (const code of ['B5', 'B6']) {
         if (selected.has(code)) record(code, 'PC 섹션 확인', false, '시험용 위젯이 들어간 PC 섹션을 찾지 못했다');
@@ -216,15 +218,61 @@ for (let i = 1; i <= repeat; i++) {
     }
     if (mine && selected.has('B5')) {
       const op = operation('B5');
+      const originalIds = sectionIds(originalSections);
       const added = op('section-menu', { id: mine.id, action: 'empty' }, (o) => o.added?.length === 1, 'section-menu(empty)');
-      if (added) op('section-menu', { id: added.added[0], action: 'delete' }, (o) => o.removed?.includes(added.added[0]), 'section-menu(delete)');
+      if (added) {
+        const blank = added.added[0];
+        const empty = sections(op, 'pc', (items) => items.some((s) => s.id === blank && s.kind === 'pc' && s.widgets?.length === 0), 'device-info(빈 PC 섹션)');
+        const copiedWidget = empty && op('widget-clip', { id, action: 'copy' }, () => true, 'widget-clip(시험 텍스트 복사)');
+        const filled = copiedWidget && op('section-menu', { id: blank, action: 'widget-paste' }, (o) => o.widgetsAdded?.length === 1, 'section-menu(시험 텍스트 붙여넣기)');
+        const testWidget = filled && filled.widgetsAdded[0];
+        const source = testWidget && sections(op, 'pc', (items) => items.some((s) => s.id === blank &&
+          s.widgets?.length === 1 && s.widgets[0].id === testWidget && s.widgets[0].type === 'text'), 'device-info(복사 원본 재조회)');
+        const copy = source && op('section-menu', { id: blank, action: 'copy' }, () => true, 'section-menu(copy)');
+        const pasted = copy && op('section-menu', { id: blank, action: 'paste' }, (o) => o.added?.length === 1, 'section-menu(paste)');
+        if (pasted) {
+          const clone = pasted.added[0];
+          const placed = sections(op, 'pc', (items) => items.some((s) => s.id === clone && s.kind === 'pc' && s.widgets?.length === 1 &&
+            s.widgets[0].type === 'text' && s.widgets[0].id !== testWidget), 'device-info(복사본 재조회)');
+          if (placed) {
+            const order = sectionIds(placed);
+            const from = order.indexOf(clone);
+            const up = from > 0;
+            const to = from + (up ? -1 : 1);
+            [order[from], order[to]] = [order[to], order[from]];
+            op('section-menu', { id: clone, action: up ? 'up' : 'down' }, () => true, 'section-menu(순서 이동)');
+            sections(op, 'pc', (items) => isDeepStrictEqual(sectionIds(items), order), 'device-info(이동한 순서 재조회)');
+          }
+          op('section-menu', { id: clone, action: 'delete' }, (o) => o.removed?.includes(clone), 'section-menu(복사본 삭제)');
+        }
+        op('section-menu', { id: blank, action: 'delete' }, (o) => o.removed?.includes(blank), 'section-menu(빈 섹션 삭제)');
+      }
+      layoutRestored = !!sections(op, 'pc', (items) => isDeepStrictEqual(sectionIds(items), originalIds), 'device-info(PC 순서 원복 재조회)');
     }
-    if (mine && selected.has('B6')) {
+    if (mine && layoutRestored && selected.has('B6')) {
       const op = operation('B6');
       if (op('device', { mode: 'mobile' }, (o) => o.device === 'mobile', 'device(mobile)')) {
         const original = mine.mobileHidden;
-        op('mobile-hide', { id: mine.id, hide: !original }, (o) => o.mobileHidden === !original, 'mobile-hide(변경)');
-        mobileRestored = !!op('mobile-hide', { id: mine.id, hide: original }, (o) => o.mobileHidden === original, 'mobile-hide(되돌림)');
+        const verifyMobilePlacement = () => {
+          const before = sections(op, 'mobile', (items) => items.some((s) => s.id === mine.id), 'device-info(모바일 배치 읽기)');
+          if (before) {
+            const added = op('section-menu', { id: mine.id, action: 'mobile-add' }, (o) => o.added?.length === 1, 'section-menu(mobile-add)');
+            if (added) {
+              const mobile = added.added[0];
+              const expected = sectionIds(before);
+              expected.splice(expected.indexOf(mine.id) + 1, 0, mobile);
+              sections(op, 'mobile', (items) => isDeepStrictEqual(sectionIds(items), expected) &&
+                items.find((s) => s.id === mobile)?.kind === 'mobile-only', 'device-info(모바일 전용 섹션 배치 재조회)');
+              op('section-menu', { id: mobile, action: 'delete' }, (o) => o.removed?.includes(mobile), 'section-menu(모바일 전용 섹션 삭제)');
+            }
+            layoutRestored = !!sections(op, 'mobile', (items) => isDeepStrictEqual(sectionIds(items), sectionIds(before)), 'device-info(모바일 순서 원복 재조회)');
+          }
+        };
+        const changed = op('mobile-hide', { id: mine.id, hide: !original }, (o) => o.mobileHidden === !original, 'mobile-hide(변경)');
+        if (changed && original) verifyMobilePlacement();
+        const restored = op('mobile-hide', { id: mine.id, hide: original }, (o) => o.mobileHidden === original, 'mobile-hide(되돌림)');
+        if (changed && restored && !original) verifyMobilePlacement();
+        layoutRestored = layoutRestored && !!restored;
       }
       if (!pc(op)) {
         record(preparation, 'delete(기준 위젯)', false, 'PC 화면으로 돌아오지 못해 정리하지 못했다');
@@ -233,9 +281,9 @@ for (let i = 1; i <= repeat; i++) {
     }
   }
 
-  if (mobileRestored && selected.has('B7')) operation('B7')('widget-probe', { id }, (o) => Array.isArray(o.menu) && o.menu.length > 0);
+  if (layoutRestored && selected.has('B7')) operation('B7')('widget-probe', { id }, (o) => Array.isArray(o.menu) && o.menu.length > 0);
   const removed = op('delete', { id }, () => true, 'delete(기준 위젯)');
-  if (!mobileRestored || !removed) finish();
+  if (!layoutRestored || !removed) finish();
 }
 
 if (galleryStart) {
@@ -285,18 +333,31 @@ if (galleryStart) {
 if (boardStart) {
   const op = boardOp;
   const target = { url, expectedDb: boardStart.board };
+  const compactText = (text) => typeof text === 'string' ? text.replace(/\s+/g, '') : undefined;
   for (let i = 1; i <= repeat; i++) {
     console.log(`== 게시판 ${i}/${repeat}`);
     const subject = `POC 반복 ${i}`;
-    const post = op('board-write', { ...target, subject, body: `본문 ${i}`, image: img1 },
+    const body = `시험용 원래 본문 ${i}`;
+    const extra = `시험용 추가 본문 ${i}`;
+    const post = op('board-write', { ...target, subject, body, image: img1 },
       (o) => o.idx && !boardStart.posts.some(({ idx }) => String(idx) === String(o.idx)));
     if (!post) break;
     record('C3', 'board-write(이미지 수)', post.imgs === 1, '시험 글의 편집기에서 이미지 한 장을 확인하지 못했다');
+    const article = { ...target, idx: post.idx };
+    const articleMatches = (o) => o.board === boardStart.board && String(o.post?.idx) === String(post.idx) &&
+      o.post.images?.length === 1 && !!o.post.images[0];
+    const initial = op('board-info', article, (o) => articleMatches(o) &&
+      compactText(o.post.body) === compactText(body), 'board-info(저장된 원래 본문·이미지)');
     const editedSubject = `${subject} (수정)`;
-    op('board-edit', { ...target, idx: post.idx, subject: editedSubject, image: img2, replaceImage: true },
-      (o) => String(o.idx) === String(post.idx) && o.imgs === 1);
-    op('board-info', { url }, (o) => o.board === boardStart.board &&
-      o.posts?.some(({ idx, title }) => String(idx) === String(post.idx) && title === editedSubject), 'board-info(수정된 글 재조회)');
+    if (initial) {
+      op('board-edit', { ...article, subject: editedSubject, body: extra, image: img2, replaceImage: true },
+        (o) => String(o.idx) === String(post.idx) && o.imgs === 1);
+      op('board-info', article, (o) => articleMatches(o) &&
+        compactText(o.post.body) === compactText(body + extra) && o.post.images[0] !== initial.post.images[0],
+      'board-info(저장된 추가 본문·교체 이미지)');
+      op('board-info', { url }, (o) => o.board === boardStart.board &&
+        o.posts?.some(({ idx, title }) => String(idx) === String(post.idx) && title === editedSubject), 'board-info(수정된 글 재조회)');
+    }
     if (!op('board-delete', { ...target, idx: post.idx, deleteApproval: { db: boardStart.board, ids: [String(post.idx)] } })) break;
   }
   op('board-info', { url }, (o) => o.board === boardStart.board && isDeepStrictEqual(o.posts, boardStart.posts), 'board-info(기존 글 목록 유지)');

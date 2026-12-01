@@ -59,7 +59,7 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | 다른 언어 사이트(글로벌) 페이지를 기준 언어에 맞추기 | [언어 사이트 작업 절차](../../../docs/GLOBAL-SITES.md)를 따른다. `site-switch`로 이동한 뒤 기준 페이지를 읽어 번역하고 대상 페이지 디자인을 복제해 재구성한다. 갤러리의 `restore`는 기존 DB에 공유 연동한다. 고유명사는 공식 표기를 검색해 확인한다. |
 | 같은 사진·문구를 여러 곳(언어 사이트, PC·모바일)에서 바꾸기 | `find-widget`으로 그 사진·문구가 든 위젯을 모두 찾는다(PC 섹션·모바일 전용 섹션·갤러리를 `kind`·`type`으로 구분). 갤러리면 `gallery-info`의 `titles`로 번호를 정해 `gallery-set`(DB 규칙 적용), 텍스트 위젯 표 안의 사진이면 `edit-html`의 `replace`로 주소만 바꾼다. 모바일 전용 위젯은 모바일 화면에서 바꾼다. 다른 사이트에 올린 이미지의 CDN 주소는 그대로 쓸 수 있다. |
 | 사례·포트폴리오 목록(사진+장소+설명) | 사진이 6장 안팎이면 카드 이미지를 이미지 위젯으로, 많으면 갤러리 DB(`docs/WIDGETS.md` "갤러리 표시 방식과 포트폴리오형 구성"). 빈 섹션 + `add-widget section` → 마지막 항목부터 `gallery-add`·`gallery-set` → `gallery-info design`으로 표시 방식 → 우측 상단 '미리보기' 새 탭으로 실제 모습 확인. 코드 에디터는 쓰지 않는다 |
-| 헤더·푸터·섹션 템플릿·공통 디자인 설정(폰트 등)처럼 모든 페이지에 영향이 가는 영역 | 시험이든 실제 요청이든 먼저 "시험·복원 절차"(아래)를 따른다. 확인된 사실과 미확인 항목은 [WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역), 후보 범위는 [로드맵](../../../docs/ROADMAP.md#남은-일)의 B8·D1·D3. 변경은 게시 전 임시 변경이지만 값마다 영향 범위가 다르니, 바꿀 값과 원래 값을 사용자에게 알리고 승인받은 뒤 한다. 푸터·헤더 템플릿 삽입과 반복 섹션 설정은 하지 않는다. |
+| 헤더·푸터·공통 디자인 설정(폰트 등)처럼 모든 페이지에 영향이 가는 영역 | 시험이든 실제 요청이든 먼저 "시험·복원 절차"(아래)를 따른다. 확인된 사실과 미확인 항목은 [WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역), 후보 범위는 [로드맵](../../../docs/ROADMAP.md#남은-일)의 D1·D3. 변경은 게시 전 임시 변경이지만 값마다 영향 범위가 다르니, 바꿀 값과 원래 값을 사용자에게 알리고 승인받은 뒤 한다. 푸터·헤더 템플릿 삽입과 반복 섹션 설정은 하지 않는다. |
 | 사이트 공통 코드(Header/Footer Code)·사이트 대표 제목·설명 | 관리자 설정 화면이라 사용자에게 안내만 한다. 저장하지 않고 읽기만 한다. 저장의 반영 시점이 확인되지 않았다([WIDGETS.md](../../../docs/WIDGETS.md#모든-페이지에-영향-가는-영역)). |
 | 글자 크기·색·정렬, 버튼 모양 | `edit-style`, `set-button-style`. 사이트 전체 버튼·글꼴(공통 디자인 설정)은 위의 "모든 페이지에 영향" 규칙을 따른다. |
 | 게시했는데 잘 보이는지 확인 | 사용자가 게시한 뒤 `check-live.mjs`에 바꾼 문구를 `--expect`·`--absent`로 준다. 문제가 있거나 배치를 봐야 하면 `--shots` 그림을 본다. |
@@ -108,9 +108,10 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | B5 | 본문 섹션 구성 | `section-menu`의 `empty`, `mobile-add`, `copy`, `paste`, `up`, `down`, `delete` |
 | B6 | PC·모바일 디자인 맞추기 | `device`, `device-info`, `mobile-hide` |
 | B7 | 콘텐츠 블록과 일반 위젯 설정 | `add-block`, `widget-field`, `widget-probe`(설정 읽기), [코드 위젯 절차](../../../docs/PAGE-REDESIGN.md#3-섹션을-만든다) |
+| B8 | 본문 섹션 템플릿 삽입 | `section-template '{"title":"!POC-테스트"}'`. 현재 열려 있는, 본문이 빈 PC 시험 페이지에 키비주얼 첫 템플릿을 삽입한다. |
 | C1 | 갤러리 이미지 편집 | `gallery-info`, `gallery-add`, `gallery-set`(교체·삭제·제목·설명, `index`로 항목 지정), `gallery-move` |
 | C2 | 갤러리 연동 | `gallery-link`(복제본 연동 복구는 `restore`) |
-| C3 | 게시글 작성·수정·삭제 | `board-info`, `board-write`, `board-edit`, `board-delete`. 사이트 미리보기 주소(`…?preview_mode=1`) 사용 |
+| C3 | 게시글 작성·수정·삭제 | `board-info`(`idx`를 주면 저장된 본문·이미지 주소), `board-write`, `board-edit`, `board-delete`. 사이트 미리보기 주소(`…?preview_mode=1`) 사용 |
 | C4 | DB 위젯 배치·표시 | DB 위젯 `add-widget`, 새 DB에 `!POC-`를 붙이는 `db-rename`, 디자인 탭을 여는 `gallery-info`의 `design` |
 | C5 | DB 현황·이름 관리 | [DB 점검 Skill](../imweb-db-audit/SKILL.md), `node scripts/db-usage.mjs`, [관리자 DB 이름 변경](../../../docs/ADMIN-DB.md#삭제-후보-표시와-관리자-화면의-정리-ui), `gallery-set`의 `name_new`(DB 안전 규칙 적용) |
 | C6 | 게시판·입력폼 권한 변경 | `db-permission`. 입력폼은 `write`만 해당. `to`·`live`를 생략하면 읽기, 변경은 사용자 승인 뒤 `"live":true` |
