@@ -25,7 +25,7 @@
   ```
   같은 디렉터리를 공유해야 하면 커밋 직전에 `git branch`와 `git status`로 확인한다.
 - 시작 전에 `git status --short --branch`로 브랜치와 원격 차이를 확인한다. 기존 변경은 임의로 `reset`·`clean`·`stash`하거나 지우지 않는다.
-- 작업 브랜치는 최신 `main`에서 분기하고, `main`이 움직이면 브랜치에서 `git rebase main`으로 따라간다. 충돌은 브랜치에서 푼다. 브랜치끼리 서로 병합하지 않는다.
+- 작업 브랜치는 최신 `main`에서 분기한다. `main`이 움직이면 푸시 전에는 rebase하고, 이미 푸시한 브랜치에는 최신 `main`을 병합한다. 충돌은 작업 브랜치에서 해결한다.
 
 ## 커밋
 
@@ -39,7 +39,7 @@
 ## 푸시와 PR
 
 - 푸시 전에 `git log --oneline origin/main..HEAD`로 커밋이 의미 단위인지 보고, `fixup!`·`wip` 커밋이 남았으면 정리한다. 그다음 `npm test`와 `npm run check`를 실행한다.
-- 작업 브랜치는 책임자가 한 명이므로 PR 전·중에 정리한 뒤 `git push --force-with-lease`를 쓸 수 있다. `main`에는 쓰지 않는다.
+- 이미 푸시한 작업 브랜치의 이력을 바꾸려면 사용자가 이 대화에서 직접 요청해야 한다. 이 경우 `git push --force-with-lease`를 쓴다.
 - PR 제목은 커밋 제목 형식이고, 본문은 `.github/pull_request_template.md`의 항목(요약 · 확인한 방법 · 남은 결정)을 채운다. 사용자에게 보이는 변화는 CHANGELOG 항목이 소유하므로 본문에 다시 쓰지 않는다. "확인한 방법"에는 실제로 실행한 것만 적고, 편집기 동작을 바꿨으면 복제 테스트 페이지(`!POC-`)에서 확인한 내용을 한 줄 넣는다.
 - 릴리스 PR은 `.github/PULL_REQUEST_TEMPLATE/release.md`를 쓴다(`?template=release.md`).
 - 커밋 메시지와 PR 본문에 AI 생성 표식이나 co-author 트레일러를 넣지 않는다.
