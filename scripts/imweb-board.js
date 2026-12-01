@@ -6,6 +6,8 @@ async page => {
   const op = await page.evaluate(() => window.__op);
   const wait = (ms) => page.waitForTimeout(ms);
   const fail = (m) => { throw new Error(m); };
+  class BoardAccessError extends Error {}
+  const block = (reason) => { throw new BoardAccessError('안전장치: ' + reason); };
 
   // 화면의 글자(페이지 이름·글 제목에도 접두어가 나올 수 있다)가 아니라 게시판 자체의 이름으로 권한을 정한다.
   // 화면의 게시판 코드(board_code)를 읽고, 관리자 게시물 목록에서 그 코드의 게시판 이름을 확인한다. 하나로 정해지지 않으면 거부한다.
@@ -43,11 +45,11 @@ async page => {
 
   const assertOwnBoard = async () => {
     const b = await currentBoard();
-    if (b.codes !== 1) fail('안전장치: 이 화면의 게시판을 하나로 정할 수 없다(게시판 코드 ' + b.codes + '개)');
-    if (!b.name) fail('안전장치: 관리자 게시물 목록에서 게시판 이름을 확인하지 못했다(관리자 로그인 상태를 확인한다)');
-    if (op.expectedDb != null && op.expectedDb !== b.name) fail('안전장치: 게시판 DB 이름이 시험 대상과 일치하지 않는다');
-    if (/^!AI-/.test(b.name) && op.live !== true) fail("안전장치: 게시판 '" + b.name + "' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다");
-    if (!allowed(b.name)) fail("안전장치: 게시판 '" + b.name + "' 는 !POC- 또는 !AI- 로 시작하지 않아 변경하지 않는다");
+    if (b.codes !== 1) block('이 화면의 게시판을 하나로 정할 수 없다(게시판 코드 ' + b.codes + '개)');
+    if (!b.name) block('관리자 게시물 목록에서 게시판 이름을 확인하지 못했다(관리자 로그인 상태를 확인한다)');
+    if (op.expectedDb != null && op.expectedDb !== b.name) block('게시판 DB 이름이 시험 대상과 일치하지 않는다');
+    if (/^!AI-/.test(b.name) && op.live !== true) block("게시판 '" + b.name + "' 는 라이브 DB(!AI-)다. 사용자의 명시적 승인을 받은 변경에만 live:true 를 넣는다");
+    if (!allowed(b.name)) block("게시판 '" + b.name + "' 는 !POC- 또는 !AI- 로 시작하지 않아 변경하지 않는다");
     return b.name;
   };
 
@@ -140,14 +142,19 @@ async page => {
       const board = await assertOwnBoard();
       const approval = op.deleteApproval;
       if (approval?.db !== board || !Array.isArray(approval.ids) || approval.ids.length !== 1 || approval.ids[0] !== String(op.idx)) {
-        fail('안전장치: 사용자 승인에 기록된 게시판 이름과 글 번호가 삭제 대상과 일치해야 한다');
+        block('사용자 승인에 기록된 게시판 이름과 글 번호가 삭제 대상과 일치해야 한다');
       }
     };
-    await assertApproved();
-    await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`, { waitUntil: 'load' });
-    await wait(2000);
-    await assertApproved();
-    if (new URL(page.url()).searchParams.get('idx') !== String(op.idx)) fail('안전장치: 현재 글 번호가 삭제 대상과 일치하지 않는다');
+    try {
+      await assertApproved();
+      await page.goto(page.url().replace(/\?.*$/, '') + `?bmode=view&idx=${op.idx}`, { waitUntil: 'load' });
+      await wait(2000);
+      await assertApproved();
+      if (new URL(page.url()).searchParams.get('idx') !== String(op.idx)) block('현재 글 번호가 삭제 대상과 일치하지 않는다');
+    } catch (error) {
+      if (!(error instanceof BoardAccessError)) throw error;
+      return { ok: false, code: 'DELETE_BLOCKED', message: error.message };
+    }
     // 삭제 확인은 브라우저 confirm 이다. 핸들러를 켜 둔 채 클릭해야 CLI 가 모달 상태로 멈추지 않는다.
     page.on('dialog', (d) => d.accept().catch(() => {}));
     await page.getByText('지우기', { exact: true }).first().click({ noWaitAfter: true });
