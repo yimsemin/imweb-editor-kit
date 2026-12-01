@@ -25,6 +25,12 @@ async page => {
 
   // 현재 편집 화면. body 클래스 device_type_pc | device_type_m
   const currentDevice = () => page.evaluate(() => (document.body.className.match(/device_type_(pc|m)\b/) || [])[1] === 'm' ? 'mobile' : 'pc');
+  // 상단 가운데의 현재 페이지 이름은 열린 Shadow DOM 안에 있다.
+  const currentPageTitle = () => page.evaluate(() => {
+    const find = (root, x, y) => { const e = root.elementFromPoint(x, y); return e && e.shadowRoot ? find(e.shadowRoot, x, y) || e : e; };
+    const e = find(document, 788, 23);
+    return e ? (e.textContent || '').trim().slice(0, 60) : null;
+  });
 
   // 설정 모달의 X(상단 y 30~170, 가운데 영역의 bt-times 아이콘)를 눌러 닫는다. Escape 로는 안 닫힌다. 우측 설정 패널은 x>1500 이라 제외한다.
   const closeModal = async () => {
@@ -733,6 +739,52 @@ async page => {
     return { ok: after === newName, id, before: cur, after };
   }
 
+  if (op.name === 'section-template') {
+    if (!/^!POC-/.test(op.title || '') || await currentPageTitle() !== op.title) fail('현재 !POC- 시험 페이지 이름을 title로 지정해야 한다');
+    if (await currentDevice() !== 'pc') fail('키비주얼 템플릿은 PC 화면에서 넣는다');
+    await closePanel();
+    const readLayout = () => page.evaluate(() => [...document.querySelectorAll('.section_wrap')].filter((e) => !e.closest('.hidden-item-wrap')).map((e) => ({
+      id: e.id, header: e.getAttribute('doz_header_repeat') === 'Y', footer: e.getAttribute('doz_footer_repeat') === 'Y',
+      mobile: e.getAttribute('doz_mobile_section') === 'Y', visual: !!e.querySelector('._visual_section'),
+    })));
+    const before = await readLayout();
+    if (before.some((s) => !s.header && !s.footer)) fail('키비주얼 템플릿은 본문 섹션이 없는 시험 페이지에 넣는다');
+
+    const panel = page.locator('#section_template_wrap.show_slide');
+    let template;
+    try {
+      if (!(await panel.count())) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.mouse.move(24, 120);
+        await page.getByText('섹션 추가', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 3000 });
+        await page.mouse.click(24, 120);
+      }
+      const category = panel.locator('#section_template_category_list a._section_menu_list').filter({ visible: true, hasText: /^키비주얼$/ });
+      await category.waitFor({ timeout: 5000 });
+      if (!(await category.evaluate((e) => e.classList.contains('active')))) await category.click();
+      const card = panel.locator('#section_template_list ._section_template_item_visual[data-category=visual][data-idx]').filter({ visible: true }).first();
+      await card.waitFor({ timeout: 5000 });
+      template = await card.getAttribute('data-idx');
+      await card.click();
+      await wait(2200);
+    } finally {
+      if (await panel.count()) await panel.locator('.s-close').click({ timeout: 3000 });
+    }
+
+    const after = await readLayout();
+    const ids = new Set(before.map((s) => s.id));
+    const added = after.filter((s) => !ids.has(s.id));
+    const section = added[0];
+    const position = section && after.indexOf(section);
+    const unchanged = JSON.stringify(after.filter((s) => ids.has(s.id))) === JSON.stringify(before);
+    if (added.length !== 1 || !section.id || section.header || section.footer || section.mobile || !section.visual || !unchanged ||
+        after.slice(0, position).some((s) => s.footer) || after.slice(position + 1).some((s) => s.header)) {
+      fail('본문 키비주얼 섹션 하나가 추가됐는지 확인하지 못했다');
+    }
+    await remember([section.id]);
+    return { ok: true, id: section.id, template };
+  }
+
   if (op.name === 'section-menu') {
     // {id:'s…', action:'copy'|'paste'|'delete'|'up'|'down'|'empty'|'mobile-add'}: mobile-add 는 모바일 화면에서 PC 섹션을 우클릭해 그 뒤에 모바일 전용 섹션을 추가한다. 섹션 우클릭 메뉴. '섹션 반복'(모든 페이지에 적용)은 지원하지 않는다.
     // delete 는 이 세션에서 만든 섹션만 허용한다(remember 로 기록된 섹션). 반복(헤더·푸터) 섹션은 거부한다.
@@ -1079,12 +1131,7 @@ async page => {
 
   // ---- 페이지 속성(SEO·옵션) -----------------------------------------------------------------
   if (op.name === 'current-page') {
-    // 상단 바 가운데(x≈788, y≈23)의 버튼 글자가 현재 페이지(메뉴) 이름이다. Shadow DOM 안이라 elementFromPoint 를 따라 들어간다.
-    const title = await page.evaluate(() => {
-      const find = (root, x, y) => { const e = root.elementFromPoint(x, y); return e && e.shadowRoot ? find(e.shadowRoot, x, y) || e : e; };
-      const e = find(document, 788, 23);
-      return e ? (e.textContent || '').trim().slice(0, 60) : null;
-    });
+    const title = await currentPageTitle();
     return { ok: !!title, title };
   }
 
