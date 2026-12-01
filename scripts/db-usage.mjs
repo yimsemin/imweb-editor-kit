@@ -5,15 +5,22 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const pages = JSON.parse(process.argv[2] || '[]');
-if (!pages.length) { console.error('usage: db-usage.mjs \'["<메뉴 이름>", …]\''); process.exit(2); }
+let pages;
+try { pages = JSON.parse(process.argv[2] || '[]'); } catch { /* 사용법을 안내한다 */ }
+if (!Array.isArray(pages) || !pages.length || pages.some((p) => typeof p !== 'string' || !p.trim())) {
+  console.error('사용: node scripts/db-usage.mjs \'["<메뉴 이름>", …]\'');
+  process.exit(2);
+}
 const bin = fileURLToPath(new URL('../node_modules/@playwright/cli/playwright-cli.js', import.meta.url));
 const imweb = fileURLToPath(new URL('./imweb.mjs', import.meta.url));
+const root = fileURLToPath(new URL('..', import.meta.url));
 const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const op = (name, arg) => {
-  const m = spawnSync(process.execPath, [imweb, name, JSON.stringify(arg)], { encoding: 'utf8', timeout: 180000 }).stdout.match(/\{.*\}/s);
-  try { return JSON.parse(m[0]); } catch { return { ok: false }; }
+const readJson = (script, args) => {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8', timeout: 180000 });
+  if (result.status !== 0) return null;
+  try { return JSON.parse(result.stdout); } catch { return null; }
 };
+const op = (name, arg) => readJson(imweb, [name, JSON.stringify(arg)]);
 // 위젯 안의 id 로 종류를 가린다: 갤러리(gal_item), 게시판(like_count·dLabel·scroll_w), 입력폼(addForm)
 const probe = `() => [...document.querySelectorAll('[doz_type=widget]')].map((w) => {
   const ids = [...w.querySelectorAll('[id]')].map((e) => e.id).join(',');
@@ -22,23 +29,67 @@ const probe = `() => [...document.querySelectorAll('[doz_type=widget]')].map((w)
   return kind && { id: w.id, kind, mobileOnly: !!sec && sec.getAttribute('doz_mobile_section') === 'Y' };
 }).filter(Boolean)`;
 
-for (const mode of ['pc', 'mobile']) {
-  op('device', { mode });
-  for (const p of pages) {
-    const [title, index = '0'] = p.split('#');
-    if (!op('goto-page', { title, index: Number(index) }).ok) { console.log(JSON.stringify({ page: p, mode, error: 'goto-page 실패' })); continue; }
-    wait(3500); // 게시판 위젯은 늦게 그려진다
-    const out = spawnSync(process.execPath, [bin, '--raw', 'eval', probe], { encoding: 'utf8' }).stdout.trim();
-    for (const w of JSON.parse(out || '[]').filter((x) => x.mobileOnly === (mode === 'mobile'))) {
-      if (w.kind === 'gallery') {
-        const info = op('gallery-info', { id: w.id });
-        console.log(JSON.stringify({ page: p, mode, kind: w.kind, id: w.id, db: info.name, items: info.items, access: info.kind }));
-      } else {
-        const f = (op('widget-probe', { id: w.id }).fields || []).map((x) => x.split('(select)').join(''));
-        const pick = (k) => (f.find((x) => x.startsWith(k + '=')) || '').slice(k.length + 1) || undefined;
-        console.log(JSON.stringify({ page: p, mode, kind: w.kind, id: w.id, db: pick(w.kind === 'board' ? '_post_list' : '_form_name'), write: pick('_write_permission') }));
+const print = (row) => console.log(JSON.stringify(row));
+let errors = 0;
+let scanned = 0;
+const reportError = (target, code, error) => {
+  errors++;
+  print({ ...target, code, error });
+};
+const switchTo = (mode) => {
+  const result = op('device', { mode });
+  return result?.ok === true && result.device === mode;
+};
+const readWidget = ({ kind, id }) => {
+  if (kind === 'gallery') {
+    const info = op('gallery-info', { id });
+    if (info?.ok === true && typeof info.name === 'string' && info.name.trim()) {
+      return { db: info.name, items: info.items, access: info.kind };
+    }
+    return null;
+  }
+  const info = op('widget-probe', { id });
+  if (info?.ok !== true || !Array.isArray(info.fields) || info.fields.some((field) => typeof field !== 'string')) return null;
+  const pick = (key) => {
+    const field = info.fields.find((entry) => entry.startsWith(`${key}(select)=`) || entry.startsWith(`${key}=`));
+    return field?.slice(field.indexOf('=') + 1);
+  };
+  const db = pick(kind === 'board' ? '_post_list' : '_form_name');
+  if (db === undefined) return null;
+  return { db: db.trim() || null, write: pick('_write_permission') || undefined };
+};
+
+try {
+  for (const mode of ['pc', 'mobile']) {
+    if (!switchTo(mode)) {
+      reportError({ mode }, 'device_failed', '화면 전환 실패');
+      continue;
+    }
+    for (const page of pages) {
+      const match = page.match(/^(.*)#(\d+)$/);
+      const target = { page, mode };
+      if (op('goto-page', { title: match?.[1] ?? page, index: Number(match?.[2] ?? 0) })?.ok !== true) {
+        reportError(target, 'page_failed', 'goto-page 실패');
+        continue;
+      }
+      wait(3500); // 게시판 위젯은 늦게 그려진다
+      const widgets = readJson(bin, ['--raw', 'eval', probe]);
+      if (!Array.isArray(widgets)) {
+        reportError(target, 'scan_failed', '페이지의 DB 위젯 목록을 읽지 못함');
+        continue;
+      }
+      scanned++;
+      for (const { id, kind, mobileOnly } of widgets) {
+        if (mobileOnly !== (mode === 'mobile')) continue;
+        const widget = { ...target, kind, id };
+        const info = readWidget(widget);
+        if (info) print({ ...widget, ...info });
+        else reportError(widget, 'widget_failed', '위젯의 DB 연동 정보를 읽지 못함');
       }
     }
   }
+} finally {
+  if (!switchTo('pc')) reportError({ mode: 'pc' }, 'restore_failed', 'PC 화면 복귀 실패');
 }
-op('device', { mode: 'pc' });
+print({ status: errors ? (scanned ? 'partial' : 'failed') : 'complete', scanned, errors });
+process.exitCode = errors ? 1 : 0;
