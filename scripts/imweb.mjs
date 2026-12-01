@@ -59,7 +59,10 @@ const run = (o, file = 'scripts/imweb-ops.js') => {
   if (set.status !== 0) { console.error(set.stdout + set.stderr); process.exit(1); }
   return cli('run-code', `--filename=${file}`).stdout || '';
 };
-const result = (out) => { const m = out.match(/### Result\s*([\s\S]*?)\n###/); return m ? m[1].trim() : out.trim(); };
+const result = (out) => { const m = out.match(/(?:^|\n)### Result\r?\n([\s\S]*?)(?=\r?\n###|$)/); return m ? m[1].trim() : out.trim(); };
+const jsonResult = (out) => {
+  try { return JSON.parse(result(out)); } catch { return null; }
+};
 const failed = (out) => /### Error|Error:/.test(out);
 const tabs = () => (cli('tab-list').stdout.match(/^- \d+:/gm) || []).length;
 
@@ -80,15 +83,15 @@ if (op.name === 'set-image' || op.name === 'gallery-add') {
   const n = tabs();
   try {
     out = run(op, 'scripts/imweb-board.js');
-    // 안전장치가 거부한 삭제는 거부 사유를 그대로 보여 준다(삭제를 시도하면 출력에 스크립트 전체가 실릴 수 있어 오류 문구로만 가린다).
-    if (op.name === 'board-delete' && !/Error: 안전장치/.test(out)) {
+    const deletion = op.name === 'board-delete' ? jsonResult(out) : null;
+    if (deletion?.code === 'DELETE_BLOCKED') {
+      out = `### Error\nError: ${deletion.message}`;
+    } else if (op.name === 'board-delete') {
       // 삭제하면 페이지가 이동하며 run-code 가 "Execution context was destroyed" 로 끝나거나 confirm 대화상자가
       // CLI 모달로 남을 수 있다. 어느 쪽이든 출력은 믿지 않고, 목록을 다시 읽어 글이 사라졌는지로 판정한다.
       if (/"confirm" dialog/.test(out)) cli('dialog-accept');
       cli('goto', op.url);
-      const checkOutput = run({ name: 'board-info', url: op.url }, 'scripts/imweb-board.js');
-      let check;
-      try { check = JSON.parse(result(checkOutput)); } catch { /* 게시판 목록을 확인하지 못함 */ }
+      const check = jsonResult(run({ name: 'board-info', url: op.url }, 'scripts/imweb-board.js'));
       if (!check?.ok || check.board !== op.deleteApproval?.db || !Array.isArray(check.posts)) {
         out = '### Error\nError: 게시판 목록을 다시 읽지 못해 삭제를 확인할 수 없다';
       } else if (check.posts.some(({ idx }) => String(idx) === String(op.idx))) {

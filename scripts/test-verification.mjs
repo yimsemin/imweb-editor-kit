@@ -1,7 +1,9 @@
 // 반복 검증과 DB 사용처 조회의 CLI 실행을 가상 편집기 응답으로 검증한다.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -186,12 +188,39 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
   syncBuiltinESMExports();
 }
 
-const run = (script, scenario, args, expectedStatus) => {
+function mockBoardDelete(rejection, childProcess, syncBuiltinESMExports) {
+  const steps = [
+    ['tab-new', ''],
+    ['tab-list', '- 0: 편집기\n- 1: 게시판'],
+    ['eval', ''],
+    ['run-code', rejection ? `### Result\n${JSON.stringify(rejection, null, 2)}` : '### Modal state\n- ["confirm" dialog] 게시글을 지우시겠습니까?'],
+  ];
+  if (!rejection) {
+    steps.push(
+      ['dialog-accept', ''],
+      ['goto', ''],
+      ['eval', '', /"name":"board-info"/],
+      ['run-code', '### Result\n{ "ok": true, "board": "!POC-게시판", "posts": [{ "idx": "20" }] }\n### Snapshot'],
+    );
+  }
+  steps.push(['tab-close', ''], ['tab-select', '']);
+  const commands = [];
+  childProcess.spawnSync = (_executable, [_script, command, input]) => {
+    const [, stdout = '', expectedInput] = steps[commands.length] || [];
+    commands.push(command);
+    if (expectedInput) assert.match(input, expectedInput);
+    return { status: 0, stdout, stderr: '' };
+  };
+  process.on('exit', () => assert.deepEqual(commands, steps.map(([command]) => command)));
+  syncBuiltinESMExports();
+}
+
+const run = (script, scenario, args, expectedStatus, mock = mockEditor) => {
   const fixture = `
     import childProcess from 'node:child_process';
     import assert from 'node:assert/strict';
     import { syncBuiltinESMExports } from 'node:module';
-    (${mockEditor.toString()})(${JSON.stringify(scenario)}, childProcess, syncBuiltinESMExports);
+    (${mock.toString()})(${JSON.stringify(scenario)}, childProcess, syncBuiltinESMExports);
   `;
   const preload = `data:text/javascript;base64,${Buffer.from(fixture).toString('base64')}`;
   const result = spawnSync(process.execPath, ['--import', preload, script, ...args], {
@@ -265,6 +294,26 @@ const staleImage = run('scripts/verify.mjs', 'board-stale-image', [page, '--only
 assert.match(staleImage, /FAIL \[C3\] board-info\(저장된 추가 본문·교체 이미지\)/);
 assert.match(staleImage, /PASS \[C3\] board-delete/);
 console.log('PASS 반복 검증: 저장 이미지가 바뀌지 않으면 실패를 기록하고 시험 글 정리');
+
+const boardUrl = 'https://example.test/board';
+const deleteArgs = { url: boardUrl, idx: '21', deleteApproval: { db: '!POC-게시판', ids: ['21'] } };
+const boardScript = runInNewContext(readFileSync(new URL('imweb-board.js', import.meta.url), 'utf8'), { URL });
+const pageValues = [{ name: 'board-delete', ...deleteArgs }, []];
+const blocked = await boardScript({
+  content: async () => '',
+  evaluate: async () => pageValues.shift(),
+});
+assert.equal(blocked.ok, false);
+assert.equal(blocked.code, 'DELETE_BLOCKED');
+assert.match(blocked.message, /게시판을 하나로 정할 수 없다/);
+const denialArgs = ['board-delete', JSON.stringify(deleteArgs)];
+const denial = run('scripts/imweb.mjs', { ...blocked, message: '게시판을 확인해 주세요.' }, denialArgs, 1, mockBoardDelete);
+assert.match(denial, /게시판을 확인해 주세요\./);
+console.log('PASS 게시글 삭제: 고정 오류 코드로 거부 사유를 표시하고 확인창과 목록 재조회를 건너뜀');
+
+const confirmed = run('scripts/imweb.mjs', null, denialArgs, 0, mockBoardDelete);
+assert.deepEqual(JSON.parse(confirmed), { ok: true, deleted: '21' });
+console.log('PASS 게시글 삭제: 확인창 수락 뒤 목록을 재조회해 삭제 확인');
 
 const db = run('scripts/db-usage.mjs', 'db-partial', ['["!POC-테스트"]'], 1).trim().split('\n').map(JSON.parse);
 assert.equal(db[0].db, null);
