@@ -1,4 +1,5 @@
 // 게시 후 확인(check-live.mjs) 검증: 가상 페이지로 문제를 찾아내는지, 정상 페이지는 통과하는지 본다(실제 사이트 불필요).
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { browserArgs, ensureBrowser } from './browser.mjs';
 import { VIEWS, checkLinks, checkPage, parseArgs } from './check-live.mjs';
@@ -6,8 +7,8 @@ import { VIEWS, checkLinks, checkPage, parseArgs } from './check-live.mjs';
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failed++; };
 
-const throws = (argv) => { try { parseArgs(argv); return false; } catch { return true; } };
-check('게시 후 확인: 관리자 주소 거부', throws(['https://live.test/admin/design']));
+assert.throws(() => parseArgs(['https://live.test/admin/design']), /관리자·편집기 주소는 확인하지 않는다/);
+console.log('PASS 게시 후 확인: 관리자 주소 거부');
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWbPjwAAAABJRU5ErkJggg==', 'base64');
 const html = (body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>시험</title><body>${body}</body>`;
