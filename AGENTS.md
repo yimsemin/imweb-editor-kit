@@ -76,7 +76,7 @@ CLI 출력·오류 안내와 에이전트에게 보내는 안내에 적용한다
 ```sh
 npm ci
 npm run open -- https://<사이트>/admin/design           # 브라우저 자동 선택, 로그인은 사용자가 열린 창에서 직접
-npm test                                                 # 가드·훅과 게시 후 확인 검증(실제 사이트 불필요)
+npm test                                                 # 게시 차단·게시 후 확인·편집 반복 검증·DB 사용처 조회의 로컬 시험
 npm run check                                            # CHANGELOG 형식·버전 검사
 ```
 
