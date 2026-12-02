@@ -34,7 +34,7 @@
 | `Removed` | 이번 버전에서 사라짐 |
 | `Fixed` | 사용자가 겪을 수 있던 버그가 고쳐짐 |
 
-이 네 절만 쓴다(ysm 베이스라인). 안전장치·권한 규칙의 변경도 새로 생겼으면 `Added`, 바뀌었으면 `Changed`에 쓰고 제목에 안전 규칙임이 드러나게 한다. 0.3.0 이전 릴리스에 남은 `Deprecated`·`Security` 절은 이력으로 둔다.
+이 프로젝트의 변경 이력에는 이 네 절만 쓴다. 안전장치·권한 규칙의 변경도 새로 생겼으면 `Added`, 바뀌었으면 `Changed`에 쓰고 제목에 안전 규칙임이 드러나게 한다. 0.3.0 이전 릴리스에 남은 `Deprecated`·`Security` 절은 이력으로 둔다.
 
 이미 공지한 기능을 다시 `Added`에 쓰지 않는다. 지난 버전 기능을 고쳤다면 `Fixed`, 의도적으로 바꿨다면 `Changed`다.
 
@@ -51,7 +51,7 @@
 
 ## 릴리스 절차
 
-사용자가 릴리스를 지시했을 때만 진행한다. 버전 번호는 에이전트가 제안하고 사용자가 확정한다.
+일반 작업 PR을 `main`에 병합할 때는 변경을 `[Unreleased]`에 모은다. 릴리스는 사용자가 요청하고 버전 번호를 확정하면 태그와 GitHub Release로 발행한다.
 
 1. `main`에서 `chore/release-<버전>` 브랜치를 만든다.
 2. `CHANGELOG.md`에서 `## [Unreleased]` 아래 내용을 `## [<버전>] - YYYY-MM-DD` 섹션으로 옮기고(맨 위에 한 줄 요약), 새 빈 `## [Unreleased]`를 위에 둔다. `package.json`의 `version`을 같은 값으로 바꾼다(`npm install --package-lock-only`로 `package-lock.json`도 맞춘다).

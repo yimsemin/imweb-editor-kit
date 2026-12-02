@@ -8,12 +8,11 @@
 
 | 브랜치 | 역할 | 갱신 방법 |
 | --- | --- | --- |
-| `main` | 릴리스된 버전. 다른 사람들이 받아 쓰는 안정판이고 GitHub 기본 브랜치다 | 작업 PR로만. 직접 커밋하지 않는다 |
+| `main` | 검증한 변경을 모으는 GitHub 기본 브랜치 | 작업 PR로 갱신 |
 | 작업 브랜치 | 한 작업 한 브랜치 | `main`에서 분기, `main`으로 PR, 병합 뒤 삭제 |
 
-- 작업 브랜치 이름은 `feat/<주제>`, `fix/<주제>`, `docs/<주제>`, `chore/<주제>`, `ci/<주제>`(주제는 kebab-case 2~4단어)다. 다음 버전을 목표로 하는 큰 작업은 이름에 목표 버전을 넣을 수 있다(`feat/0.2.0-block-edit`).
-- `main`에 직접 커밋하지 않는다.
-- 릴리스는 [릴리스 규칙](RELEASING.md)을 따른다.
+- 저장소 내부 작업 브랜치에는 `feat/<주제>`, `fix/<주제>`, `docs/<주제>`, `chore/<주제>`, `ci/<주제>` 형식과 kebab-case를 권장한다.
+- 배포하는 버전은 [릴리스 규칙](RELEASING.md)에 따라 태그로 지정한다.
 
 ## 병렬 작업과 충돌 방지
 
@@ -25,13 +24,13 @@
   ```
   같은 디렉터리를 공유해야 하면 커밋 직전에 `git branch`와 `git status`로 확인한다.
 - 시작 전에 `git status --short --branch`로 브랜치와 원격 차이를 확인한다. 기존 변경은 임의로 `reset`·`clean`·`stash`하거나 지우지 않는다.
-- 작업 브랜치는 최신 `main`에서 분기하고, `main`이 움직이면 브랜치에서 `git rebase main`으로 따라간다. 충돌은 브랜치에서 푼다. 브랜치끼리 서로 병합하지 않는다.
+- 작업 브랜치는 최신 `main`에서 분기한다. `main`이 움직이면 푸시 전에는 rebase하고, 이미 푸시한 브랜치에는 최신 `main`을 병합한다. 충돌은 작업 브랜치에서 해결한다.
 
 ## 커밋
 
 - **의미·작업 단위로 하나씩** 만든다. 관련 없는 변경을 한 커밋에 섞지 않고, 한 작업을 여러 조각으로 흩뿌리지도 않는다.
 - 같은 목적의 후속 수정(오타·누락·리뷰 반영)은 새 커밋으로 쌓지 않는다. 직전 커밋이면 `git commit --amend`, 그 앞 커밋이면 `git commit --fixup <sha>`로 만든 뒤 푸시 전에 `git rebase -i --autosquash`로 합친다.
-- 제목은 `<type>(<선택 scope>): <소문자 명령형 영어 요약>`이다. type은 `feat` `fix` `perf` `refactor` `docs` `test` `build` `ci` `chore` `style` `revert`, 72자 이내, 끝에 마침표 없음. 이유가 필요하면 본문(한국어 가능)에 "왜"를 쓴다. `.githooks/commit-msg`가 형식을 검사하고 AI 표식·co-author 트레일러를 제거한다.
+- 제목은 `<type>(<선택 scope>): <요약>` 형식이다. 요약은 소문자 명령형 영어를 권장한다. 제목은 72자 이내로 쓰고 끝에 마침표를 붙이지 않는다. 호환성을 깨는 변경은 콜론 앞에 `!`를 붙인다. 변경 이유가 필요하면 본문에 쓴다.
 - 사용자에게 보이는 변경은 같은 커밋에서 `CHANGELOG.md`의 `## [Unreleased]`도 고친다. 내부 변경(`refactor` `docs` `test` `build` `ci` `chore`)은 고치지 않는다. 기준은 [릴리스 규칙](RELEASING.md).
 - 커밋마다 `npm test`(가드 검증)와 `npm run check`(CHANGELOG·버전 검사)가 통과하는 상태여야 한다.
 - 커밋 이메일은 GitHub noreply 주소만 쓴다. 비밀값·실제 사이트 자료는 넣지 않는다([공개 금지 항목](CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)).
@@ -39,24 +38,25 @@
 ## 푸시와 PR
 
 - 푸시 전에 `git log --oneline origin/main..HEAD`로 커밋이 의미 단위인지 보고, `fixup!`·`wip` 커밋이 남았으면 정리한다. 그다음 `npm test`와 `npm run check`를 실행한다.
-- 작업 브랜치는 책임자가 한 명이므로 PR 전·중에 정리한 뒤 `git push --force-with-lease`를 쓸 수 있다. `main`에는 쓰지 않는다.
+- 이미 푸시한 작업 브랜치의 이력을 바꾸려면 사용자가 이 대화에서 직접 요청해야 한다. 이 경우 `git push --force-with-lease`를 쓴다.
 - PR 제목은 커밋 제목 형식이고, 본문은 `.github/pull_request_template.md`의 항목(요약 · 확인한 방법 · 남은 결정)을 채운다. 사용자에게 보이는 변화는 CHANGELOG 항목이 소유하므로 본문에 다시 쓰지 않는다. "확인한 방법"에는 실제로 실행한 것만 적고, 편집기 동작을 바꿨으면 복제 테스트 페이지(`!POC-`)에서 확인한 내용을 한 줄 넣는다.
 - 릴리스 PR은 `.github/PULL_REQUEST_TEMPLATE/release.md`를 쓴다(`?template=release.md`).
-- 커밋 메시지와 PR 본문에 AI 생성 표식이나 co-author 트레일러를 넣지 않는다.
+- `ysm-contribution-policy`는 PR 제목 형식과 제목·본문·포함된 커밋의 AI 작성 표식을 검사한다. Dependabot 보안 PR 제목이 공통 형식과 다르면 유지관리자가 검토할 때 수정한다.
 
 ## 병합
 
 - **모든 PR은 squash merge만 쓴다.** merge commit과 rebase merge는 쓰지 않는다. squash 커밋의 메시지는 PR 제목과 본문이므로 "왜"는 PR 본문에 쓴다. 릴리스 PR도 같다.
 - 병합 뒤 작업 브랜치를 로컬·원격 모두 지운다. squash merge는 커밋 해시가 바뀌어 `git branch -d`가 거부하므로 내용이 `main`에 들어갔는지 확인한 뒤 `-D`를 쓴다. 백업용 브랜치·태그는 목적을 다하면 지우고 원격에는 올리지 않는다.
 - 다음은 병합 전에 사용자에게 먼저 알린다: 게시 차단 장치(`publish-guard.js`, `guard-hook.mjs`, `.playwright/cli.config.json`, `.claude/settings.json`)·훅·CI 변경, DB 안전장치 변경, 대량 삭제·파일 이동이 핵심인 변경.
+- 기여 검사 워크플로를 바꾸는 PR은 유지관리자가 검사 정의를 직접 검토한다. squash 병합 화면에서 제목이나 본문을 수정하면 최종 메시지도 확인한다.
 
 ## 핫픽스
 
-`main`에 긴급 수정이 필요하면 `fix/<주제>` 브랜치를 `main`에서 만들어 `main`으로 PR하고, 사용자에게 보이는 수정이면 patch 버전으로 릴리스한다.
+`main`에 긴급 수정이 필요하면 `fix/<주제>` 브랜치를 `main`에서 만들어 `main`으로 PR하고, 사용자에게 보이는 수정의 릴리스를 요청받으면 patch 버전으로 한다.
 
 ## AI 에이전트 권한
 
-에이전트는 `main`에서 작업 브랜치나 워크트리를 만들거나 바꿀 수 있다. stage와 commit은 사용자가 요청한 경우에만 한다. push, PR 생성, merge(작업 병합과 릴리스 병합 포함), 브랜치 삭제, 태그 push, GitHub Release 생성, 저장소 설정 변경은 각각 명시적 요청이 필요하며 한 번의 승인이 다음 작업으로 이어지지 않는다.
+에이전트는 `main`에서 작업 브랜치나 워크트리를 만들거나 바꿀 수 있다. stage와 commit은 사용자가 요청한 경우에만 한다. push, PR 생성, merge(작업 병합과 릴리스 병합 포함), 브랜치 삭제, 태그 push, GitHub Release 생성, 저장소 설정 변경은 각각 명시적 요청이 필요하며 한 번의 승인이 다음 작업으로 이어지지 않는다. 병합 요청에는 그 작업 브랜치의 로컬·원격 삭제가 포함된다.
 
 하지 않는 것:
 
