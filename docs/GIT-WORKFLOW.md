@@ -11,7 +11,7 @@
 | `main` | 검증한 변경을 모으는 GitHub 기본 브랜치 | 작업 PR로 갱신 |
 | 작업 브랜치 | 한 작업 한 브랜치 | `main`에서 분기, `main`으로 PR, 병합 뒤 삭제 |
 
-- 저장소 내부 작업 브랜치에는 `feat/<주제>`, `fix/<주제>`, `docs/<주제>`, `chore/<주제>`, `ci/<주제>` 형식과 kebab-case를 권장한다.
+- 작업 브랜치의 이름은 [공통 작업 규칙](../AGENTS.md#공통-작업-규칙)을 따른다.
 - 배포하는 버전은 [릴리스 규칙](RELEASING.md)에 따라 태그로 지정한다.
 
 ## 병렬 작업과 충돌 방지
@@ -32,7 +32,7 @@
 - 같은 목적의 후속 수정(오타·누락·리뷰 반영)은 새 커밋으로 쌓지 않는다. 직전 커밋이면 `git commit --amend`, 그 앞 커밋이면 `git commit --fixup <sha>`로 만든 뒤 푸시 전에 `git rebase -i --autosquash`로 합친다.
 - 제목은 `<type>(<선택 scope>): <요약>` 형식이다. 요약은 소문자 명령형 영어를 권장한다. 제목은 72자 이내로 쓰고 끝에 마침표를 붙이지 않는다. 호환성을 깨는 변경은 콜론 앞에 `!`를 붙인다. 변경 이유가 필요하면 본문에 쓴다.
 - 사용자에게 보이는 변경은 같은 커밋에서 `CHANGELOG.md`의 `## [Unreleased]`도 고친다. 내부 변경(`refactor` `docs` `test` `build` `ci` `chore`)은 고치지 않는다. 기준은 [릴리스 규칙](RELEASING.md).
-- 커밋마다 `npm test`(가드 검증)와 `npm run check`(CHANGELOG·버전 검사)가 통과하는 상태여야 한다.
+- 커밋마다 `npm test`와 `npm run check`가 통과하는 상태여야 한다. [실행과 검증](../AGENTS.md#실행과-검증)
 - 커밋 이메일은 GitHub noreply 주소만 쓴다. 비밀값·실제 사이트 자료는 넣지 않는다([공개 금지 항목](CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)).
 
 ## 푸시와 PR
