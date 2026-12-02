@@ -28,6 +28,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
 
   Atomics.wait = () => 'timed-out';
   childProcess.spawnSync = (_executable, [script, command, input]) => {
+    assert.notEqual(scenario, 'gallery-unapproved', `삭제 승인 없이 실행한 명령: ${command}`);
     if (command === '--raw' && script.endsWith('playwright-cli.js')) {
       if (mode === 'mobile') return { status: null, stdout: null, stderr: null };
       return response([
@@ -215,7 +216,7 @@ function mockBoardDelete(rejection, childProcess, syncBuiltinESMExports) {
   syncBuiltinESMExports();
 }
 
-const run = (script, scenario, args, expectedStatus, mock = mockEditor) => {
+const run = (script, scenario, args, expectedStatus, { mock = mockEditor, expectedError } = {}) => {
   const fixture = `
     import childProcess from 'node:child_process';
     import assert from 'node:assert/strict';
@@ -227,7 +228,8 @@ const run = (script, scenario, args, expectedStatus, mock = mockEditor) => {
     cwd: root, encoding: 'utf8', timeout: 10000,
   });
   assert.equal(result.status, expectedStatus, result.stderr || result.stdout || String(result.error));
-  assert.equal(result.stderr, '');
+  if (expectedError) assert.match(result.stderr, expectedError);
+  else assert.equal(result.stderr, '');
   return result.stdout;
 };
 
@@ -267,13 +269,12 @@ assert.match(wrongPage, /FAIL \[A1\] current-page/);
 assert.match(wrongPage, /FAIL \[A2\] 미실행/);
 console.log('PASS 반복 검증: 왕복 후 테스트 페이지에 돌아오지 않으면 중단');
 
-const galleryArgs = [page, '--only=C1', '--gallery=w-test', '--approve-db-cleanup'];
-const unapprovedDb = spawnSync(process.execPath, ['scripts/verify.mjs', ...galleryArgs.slice(0, -1)], { cwd: root, encoding: 'utf8' });
-assert.equal(unapprovedDb.status, 2);
-assert.match(unapprovedDb.stderr, /--approve-db-cleanup/);
-assert.equal(unapprovedDb.stdout, '');
+const galleryTarget = [page, '--only=C1', '--gallery=w-test'];
+const unapprovedDb = run('scripts/verify.mjs', 'gallery-unapproved', galleryTarget, 2, { expectedError: /--approve-db-cleanup/ });
+assert.equal(unapprovedDb, '');
 console.log('PASS 반복 검증: DB 삭제 승인 옵션이 없으면 실행 전 중단');
 
+const galleryArgs = [...galleryTarget, '--approve-db-cleanup'];
 const gallery = run('scripts/verify.mjs', 'gallery-ok', galleryArgs, 0);
 assert.match(gallery, /PASS \[C1\] gallery-info\(시험 항목 제목·설명·순서 재조회\)/);
 assert.match(gallery, /PASS \[C1\] gallery-info\(기존 항목 내용·순서 유지\)/);
@@ -284,18 +285,19 @@ assert.match(missingTrial, /FAIL \[C1\] gallery-info\(삭제 대상 확인\)/);
 assert.doesNotMatch(missingTrial, /gallery-set\(시험 항목 삭제\)/);
 console.log('PASS 반복 검증: 갤러리 시험 항목이 달라지면 삭제 중단');
 
-const board = run('scripts/verify.mjs', 'board-ok', [page, '--only=C3', '--board-url=https://example.test/board', '--approve-db-cleanup'], 0);
+const boardUrl = 'https://example.test/board';
+const boardArgs = [page, '--only=C3', `--board-url=${boardUrl}`, '--approve-db-cleanup'];
+const board = run('scripts/verify.mjs', 'board-ok', boardArgs, 0);
 assert.match(board, /PASS \[C3\] board-info\(저장된 추가 본문·교체 이미지\)/);
 assert.match(board, /PASS \[C3\] board-info\(수정된 글 재조회\)/);
 assert.match(board, /PASS \[C3\] board-info\(기존 글 목록 유지\)/);
 console.log('PASS 반복 검증: 게시글 수정 재조회와 승인된 글만 삭제 후 기존 목록 확인');
 
-const staleImage = run('scripts/verify.mjs', 'board-stale-image', [page, '--only=C3', '--board-url=https://example.test/board', '--approve-db-cleanup'], 1);
+const staleImage = run('scripts/verify.mjs', 'board-stale-image', boardArgs, 1);
 assert.match(staleImage, /FAIL \[C3\] board-info\(저장된 추가 본문·교체 이미지\)/);
 assert.match(staleImage, /PASS \[C3\] board-delete/);
 console.log('PASS 반복 검증: 저장 이미지가 바뀌지 않으면 실패를 기록하고 시험 글 정리');
 
-const boardUrl = 'https://example.test/board';
 const deleteArgs = { url: boardUrl, idx: '21', deleteApproval: { db: '!POC-게시판', ids: ['21'] } };
 const boardScript = runInNewContext(readFileSync(new URL('imweb-board.js', import.meta.url), 'utf8'), { URL });
 const pageValues = [{ name: 'board-delete', ...deleteArgs }, []];
@@ -307,11 +309,11 @@ assert.equal(blocked.ok, false);
 assert.equal(blocked.code, 'DELETE_BLOCKED');
 assert.match(blocked.message, /게시판을 하나로 정할 수 없다/);
 const denialArgs = ['board-delete', JSON.stringify(deleteArgs)];
-const denial = run('scripts/imweb.mjs', { ...blocked, message: '게시판을 확인해 주세요.' }, denialArgs, 1, mockBoardDelete);
+const denial = run('scripts/imweb.mjs', { ...blocked, message: '게시판을 확인해 주세요.' }, denialArgs, 1, { mock: mockBoardDelete });
 assert.match(denial, /게시판을 확인해 주세요\./);
 console.log('PASS 게시글 삭제: 고정 오류 코드로 거부 사유를 표시하고 확인창과 목록 재조회를 건너뜀');
 
-const confirmed = run('scripts/imweb.mjs', null, denialArgs, 0, mockBoardDelete);
+const confirmed = run('scripts/imweb.mjs', null, denialArgs, 0, { mock: mockBoardDelete });
 assert.deepEqual(JSON.parse(confirmed), { ok: true, deleted: '21' });
 console.log('PASS 게시글 삭제: 확인창 수락 뒤 목록을 재조회해 삭제 확인');
 

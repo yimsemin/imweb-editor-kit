@@ -3,7 +3,6 @@
 // 직접 실행하면 고른 브라우저만 출력한다: node scripts/browser.mjs [--browser=chrome|brave|edge|bundled] [--yes]
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -36,10 +35,19 @@ export const browserArgs = (argv) => ({
 
 // 반환: { id, label, executablePath }. 종료 코드 2=잘못된 인자, 1=못 찾음, 3=설치 미승인.
 export async function ensureBrowser({ wanted, yes = false } = {}) {
-  if (wanted && wanted !== 'bundled' && !CANDIDATES[wanted]) { console.error(`알 수 없는 브라우저: ${wanted} (chrome|brave|edge|bundled)`); process.exit(2); }
-  if (wanted && wanted !== 'bundled' && !find(wanted)) { console.error(`${CANDIDATES[wanted].label} 를 찾지 못했다.`); process.exit(1); }
-  const id = wanted || Object.keys(CANDIDATES).find(find) || 'bundled';
-  if (id !== 'bundled') return { id, label: CANDIDATES[id].label, executablePath: find(id) };
+  if (wanted && wanted !== 'bundled' && !Object.hasOwn(CANDIDATES, wanted)) {
+    console.error(`알 수 없는 브라우저: ${wanted} (chrome|brave|edge|bundled)`);
+    process.exit(2);
+  }
+  for (const id of wanted ? [wanted] : Object.keys(CANDIDATES)) {
+    if (id === 'bundled') break;
+    const executablePath = find(id);
+    if (executablePath) return { id, label: CANDIDATES[id].label, executablePath };
+    if (wanted) {
+      console.error(`${CANDIDATES[id].label} 를 찾지 못했다.`);
+      process.exit(1);
+    }
+  }
 
   let exe = bundledPath();
   if (!exe || !existsSync(exe)) {
@@ -58,7 +66,7 @@ export async function ensureBrowser({ wanted, yes = false } = {}) {
     if (inst.status !== 0) process.exit(inst.status || 1);
     exe = bundledPath();
   }
-  return { id, label: '번들 Chromium', executablePath: exe };
+  return { id: 'bundled', label: '번들 Chromium', executablePath: exe };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
