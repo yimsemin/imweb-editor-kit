@@ -9,6 +9,11 @@ const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if
 
 assert.throws(() => parseArgs(['https://live.test/admin/design']), /관리자·편집기 주소는 확인하지 않는다/);
 console.log('PASS 게시 후 확인: 관리자 주소 거부');
+assert.equal(parseArgs(['https://live.test', '--text-wait-ms=2500']).textWaitMs, 2500);
+for (const wait of ['', '-1', '1.5', '30001']) {
+  assert.throws(() => parseArgs(['https://live.test', `--text-wait-ms=${wait}`]), /--text-wait-ms/);
+}
+assert.throws(() => parseArgs(['https://live.test', '--text-wait-ms=0', '--text-wait-ms=1']), /--text-wait-ms/);
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWbPjwAAAABJRU5ErkJggg==', 'base64');
 const html = (body) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>시험</title><body>${body}</body>`;
@@ -16,6 +21,12 @@ const PAGES = {
   '/good': html('<p>새 문구</p><img src="/ok.png" width="40" height="40"><a href="/good">처음</a><a href="/logout">나가기</a>'),
   '/bad': html('<p>옛 문구</p><img src="/gone.png" width="40" height="40"><div style="width:900px">넓은 표</div><a href="/missing">없는 곳</a>'),
   '/assets': html('<script src="/disconnected.js"></script><script src="http://otherlive.test/tracker.js"></script>'),
+  '/animated': html(`<p id="value">새 문구</p><div style="height:1500px"></div>
+    <script>
+      addEventListener('scroll', () => setTimeout(() => {
+        document.querySelector('#value').textContent = '옛 문구';
+      }, 1600), { once: true });
+    </script>`),
 };
 
 const found = await ensureBrowser(browserArgs(process.argv.slice(2)));
@@ -36,6 +47,10 @@ check(`게시 후 확인: 정상 페이지 통과 (${good.problems.join(', ')})`
 const bad = await checkPage(context, 'http://live.test/bad', opts);
 const has = (word) => bad.problems.some((p) => p.includes(word));
 check('게시 후 확인: 깨진 이미지·문구·가로 넘침 발견', has('불러오지 못한') && has('없는 문구') && has('남아 있는 문구') && has('가로 넘침'));
+const animatedOpts = parseArgs(['http://live.test/animated', '--expect=새 문구', '--absent=옛 문구', '--text-wait-ms=1800']);
+const animated = await checkPage(context, animatedOpts.urls[0], animatedOpts);
+check('게시 후 확인: 스크롤 뒤 늦게 돌아오는 옛 문구 발견',
+  animated.problems.includes('없는 문구: 새 문구') && animated.problems.includes('남아 있는 문구: 옛 문구'));
 const assets = await checkPage(context, 'http://live.test/assets');
 check('게시 후 확인: 연결에 실패한 자체 파일만 보고', assets.broken.length === 1 && assets.broken[0].endsWith('/disconnected.js'));
 // context.request 는 route 를 거치지 않으므로 요청 객체만 바꿔 링크 판정을 본다.
