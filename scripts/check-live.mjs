@@ -1,5 +1,5 @@
 // 게시 후 확인(읽기 전용): 공개 페이지를 로그인하지 않은 새 브라우저로 PC·모바일 크기에서 열어 방문자에게 보이는 상태를 점검한다.
-// 사용: node scripts/check-live.mjs <공개 주소> [<주소> …] [--expect=보여야 하는 문구] [--absent=없어야 하는 문구] [--links] [--shots] [--browser=…]
+// 사용: node scripts/check-live.mjs <공개 주소> [<주소> …] [--expect=보여야 하는 문구] [--absent=없어야 하는 문구] [--text-wait-ms=2500] [--links] [--shots] [--browser=…]
 //   --expect·--absent 는 여러 번 쓸 수 있고 주어진 모든 주소·화면에 적용한다. --links 는 각 화면의 최종 주소와 같은 출처의 링크를 확인한다(입력 주소별 최대 50개).
 //   --shots 는 화면 전체 그림을 .playwright-cli/live/ 에 남긴다.
 // 출력은 JSON 한 줄. 종료 코드 0=문제 없음, 1=문제 있음, 2=잘못된 인자.
@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, devices } from 'playwright';
 import { browserArgs, ensureBrowser } from './browser.mjs';
 
@@ -27,7 +28,7 @@ const siteHost = (url) => new URL(url).hostname.replace(/^www\./, '');
 
 export function parseArgs(argv) {
   const values = (key) => argv.filter((a) => a.startsWith(`--${key}=`)).map((a) => a.slice(key.length + 3)).filter(Boolean);
-  const known = /^--(expect=|absent=|links$|shots$|browser=|yes$)/;
+  const known = /^--(expect=|absent=|text-wait-ms=|links$|shots$|browser=|yes$)/;
   const unknown = argv.filter((a) => a.startsWith('--') && !known.test(a));
   if (unknown.length) throw new Error(`알 수 없는 옵션: ${unknown.join(' ')}`);
   const urls = argv.filter((a) => !a.startsWith('--'));
@@ -37,11 +38,16 @@ export function parseArgs(argv) {
     if (!/^https?:$/.test(parsed.protocol)) throw new Error(`http(s) 주소만 확인한다: ${u}`);
     if (/^\/admin(\/|$)/.test(parsed.pathname)) throw new Error(`관리자·편집기 주소는 확인하지 않는다: ${u}`);
   }
-  return { urls, expect: values('expect'), absent: values('absent'), links: argv.includes('--links'), shots: argv.includes('--shots') };
+  const waits = argv.filter((a) => a.startsWith('--text-wait-ms=')).map((a) => a.slice('--text-wait-ms='.length));
+  const [wait = '0'] = waits;
+  if (waits.length > 1 || !/^\d+$/.test(wait) || Number(wait) > 30000) {
+    throw new Error('--text-wait-ms는 0~30000 사이의 정수를 한 번만 지정한다');
+  }
+  return { urls, expect: values('expect'), absent: values('absent'), textWaitMs: Number(wait), links: argv.includes('--links'), shots: argv.includes('--shots') };
 }
 
 // 한 주소를 한 화면 크기로 열어 점검한다. context 는 호출하는 쪽이 만들고 닫는다.
-export async function checkPage(context, url, { expect = [], absent = [], shot } = {}) {
+export async function checkPage(context, url, { expect = [], absent = [], textWaitMs = 0, shot } = {}) {
   const page = await context.newPage();
   const failed = new Map();
   const recordFailure = (request, reason) => {
@@ -62,7 +68,11 @@ export async function checkPage(context, url, { expect = [], absent = [], shot }
       }
       scrollTo(0, 0);
     });
-    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    // 스크롤로 시작한 애니메이션은 네트워크 요청 없이도 계속된다.
+    await Promise.all([
+      page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {}),
+      delay(textWaitMs),
+    ]);
     const dom = await page.evaluate(() => {
       const meta = (sel) => (document.querySelector(sel) || {}).content || '';
       const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; };
