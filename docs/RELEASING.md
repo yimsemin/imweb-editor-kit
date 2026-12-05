@@ -63,4 +63,4 @@
    gh release create v<버전> --verify-tag --title "v<버전>" --notes-file <본문 파일>
    ```
 
-푸시·PR·병합·태그·Release 생성은 각각 명시적 요청이 있어야 한다([AI 에이전트 권한](GIT-WORKFLOW.md#ai-에이전트-권한)).
+릴리스 작업의 푸시·PR·병합·태그·Release 생성은 각각 명시적 요청이 있어야 한다([AI 에이전트 권한](GIT-WORKFLOW.md#ai-에이전트-권한)).
