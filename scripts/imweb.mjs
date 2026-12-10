@@ -22,6 +22,7 @@
 //     widget-clip '{"id":"w…","action":"copy|paste"}'  (같은 화면 안에서만 붙여넣어진다)
 //     add-block   '{"tab":"슬라이드","card":"풀 배너 슬라이드","near":"w…"}'  (콘텐츠 블록 추가. PC 화면, 탭: 레이아웃|프로모션|슬라이드|메뉴|텍스트카드|히어로)
 //     widget-field '{"id":"w…","fields":[{"label":"모바일 높이","value":"480"}]}'  (설정 패널의 입력칸 값 변경. 토글·버튼은 안 됨)
+//     widget-field '{"id":"w…","read":true,"fields":[{"label":"모바일 높이"}]}'  (입력칸의 현재 값 읽기)
 //     widget-probe '{"id":"w…"}'                     (위젯 메뉴·설정창 항목 읽기, 읽기 전용)
 //     db-permission '{"id":"w…","field":"list|read|write|comment","to":"소유자","live":true}'  (게시판·입력폼 위젯 설정창의 권한 한 칸(입력폼은 write 만). to·live 가 없으면 현재값과 선택지만 읽는다. 라이브 DB 설정이라 사용자 승인 뒤에만 live:true)
 //     db-rename   '{"id":"w…","name_new":"!POC-…"}'  (새 DB 위젯(캘린더·입력폼·지도·게시판)의 DB 이름을 !POC- 로)

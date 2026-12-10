@@ -281,7 +281,46 @@ for (let i = 1; i <= repeat; i++) {
     }
   }
 
-  if (layoutRestored && selected.has('B7')) operation('B7')('widget-probe', { id }, (o) => Array.isArray(o.menu) && o.menu.length > 0);
+  if (layoutRestored && selected.has('B7')) {
+    const check = operation('B7');
+    const before = sections(check, 'pc', (items) => items.some((s) => s.kind === 'pc' && s.widgets.some((w) => w.id === id)),
+      'device-info(블록 추가 전)');
+    if (before) {
+      const layout = (items, omit) => items.map((s) => ({
+        id: s.id,
+        widgets: s.widgets.map((w) => w.id).filter((widgetId) => widgetId !== omit),
+      }));
+      const original = layout(before);
+      const originalIds = original.flatMap((s) => s.widgets);
+      const block = check('add-block', { tab: '슬라이드', card: '풀 배너 슬라이드', near: id });
+      const reported = [block?.created].flat().filter((created) => typeof created === 'string' && created && !originalIds.includes(created));
+      const readAdded = sections(check, 'pc', () => true, 'device-info(블록 추가 후)');
+      const newWidgets = readAdded?.filter((s) => s.kind === 'pc').flatMap((s) => s.widgets)
+        .filter((w) => w.id && !originalIds.includes(w.id)) ?? [];
+      const onlyAddition = newWidgets.length === 1 && isDeepStrictEqual(layout(readAdded, newWidgets[0].id), original);
+      const added = newWidgets.filter((w) => reported.includes(w.id));
+      const oneBlock = reported.length === 1 && added.length === 1 && onlyAddition;
+      record('B7', '풀 배너 슬라이드 추가 확인', oneBlock, 'PC 본문에서 시험 블록 하나가 추가됐는지 확인하지 못했다');
+      if (oneBlock) {
+        const label = '모바일 높이';
+        const target = { id: added[0].id };
+        const read = { ...target, read: true, fields: [{ label }] };
+        const current = check('widget-field', read, (o) => o.id === target.id && o.read?.[0]?.label === label &&
+          /^\d+$/.test(o.read[0].value), 'widget-field(모바일 높이 읽기)');
+        if (current) {
+          const value = Number(current.read[0].value) === 480 ? '560' : '480';
+          check('widget-field', { ...target, fields: [{ label, value }] }, (o) => o.id === target.id && o.set?.includes(label),
+            'widget-field(모바일 높이 변경)');
+          check('widget-field', read, (o) => o.id === target.id && o.read?.[0]?.label === label && o.read[0].value === value,
+            'widget-field(모바일 높이 재조회)');
+        }
+      }
+      // 응답에 ID가 빠졌어도 본문에 하나만 추가됐다면 삭제 명령의 세션 소유권 검사로 정리한다.
+      const cleanup = reported.length === 0 && onlyAddition ? newWidgets : added;
+      for (const { id: blockId } of cleanup) check('delete', { id: blockId }, (o) => o.deleted === blockId, 'delete(시험 블록)');
+      layoutRestored = !!sections(check, 'pc', (items) => isDeepStrictEqual(layout(items), original), 'device-info(블록 정리 재조회)');
+    }
+  }
   const removed = op('delete', { id }, () => true, 'delete(기준 위젯)');
   if (!layoutRestored || !removed) finish();
 }

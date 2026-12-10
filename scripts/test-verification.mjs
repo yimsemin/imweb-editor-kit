@@ -15,8 +15,10 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
   let settings = originalSettings;
   let pageReads = 0;
   let deleted = false;
+  const blockScenario = scenario.startsWith('b7-');
   const sectionScenarios = ['missing-section', 'b5-only', 'mobile-restore-failed'];
   const bodySections = [{ id: 's-test', kind: 'pc', widgets: [{ id: 'w-test' }], mobileHidden: true }];
+  let mobileHeight = '480';
   const galleryName = '!POC-갤러리';
   const originalGallery = { id: 'g-existing', title: '기존 제목', body: '기존 설명', image: 'original.png' };
   const images = [{ ...originalGallery }];
@@ -55,14 +57,33 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
         return ok({ device: mode });
       case 'device-info':
         if (scenario === 'missing-section') return ok({ device: 'pc', sections: [] });
-        if (sectionScenarios.includes(scenario)) {
+        if (blockScenario || sectionScenarios.includes(scenario)) {
           return ok({ device: mode, sections: bodySections });
         }
         break;
       case 'add-widget':
-        if (!sectionScenarios.includes(scenario) || args.type !== 'text') break;
+        if ((!blockScenario && !sectionScenarios.includes(scenario)) || args.type !== 'text') break;
         assert.equal(deleted, false);
         return ok({ created: 'w-test' });
+      case 'add-block':
+        assert.ok(blockScenario);
+        assert.deepEqual(args, { tab: '슬라이드', card: '풀 배너 슬라이드', near: 'w-test' });
+        bodySections[0].widgets.push({ id: 'w-block' });
+        if (scenario === 'b7-missing-id-ambiguous') bodySections[0].widgets.push({ id: 'w-other' });
+        if (scenario.startsWith('b7-missing-id')) return ok({ section: 's-test' });
+        return ok({ created: 'w-block', section: 's-test' });
+      case 'widget-field': {
+        assert.ok(blockScenario);
+        assert.ok(bodySections[0].widgets.some(({ id }) => id === args.id && id === 'w-block'));
+        const label = '모바일 높이';
+        if (args.read) {
+          assert.deepEqual(args.fields, [{ label }]);
+          return ok({ id: args.id, read: [{ label, value: mobileHeight }] });
+        }
+        assert.deepEqual(args.fields, [{ label, value: '560' }]);
+        if (scenario !== 'b7-not-persisted') mobileHeight = args.fields[0].value;
+        return ok({ id: args.id, set: [label] });
+      }
       case 'widget-clip':
         assert.equal(scenario, 'b5-only');
         assert.deepEqual(args, { id: 'w-test', action: 'copy' });
@@ -106,7 +127,11 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
         }
         break;
       case 'delete':
-        assert.ok(sectionScenarios.includes(scenario));
+        if (blockScenario && args.id === 'w-block') {
+          if (scenario !== 'b7-not-deleted') bodySections[0].widgets.pop();
+          return ok({ deleted: args.id });
+        }
+        assert.ok(blockScenario || sectionScenarios.includes(scenario));
         assert.equal(mode, 'pc');
         assert.equal(args.id, 'w-test');
         deleted = true;
@@ -263,6 +288,29 @@ assert.match(mobile, /FAIL \[B6\] mobile-hide\(되돌림\)/);
 assert.match(mobile, /PASS \[준비\] delete\(기준 위젯\)/);
 assert.doesNotMatch(mobile, /반복 2\/2/);
 console.log('PASS 반복 검증: 모바일 원복 실패 후 기준 위젯을 정리하고 중단');
+
+const blockArgs = [page, '--only=B7'];
+const blockOnly = run('scripts/verify.mjs', 'b7-ok', blockArgs, 0);
+assert.match(blockOnly, /PASS \[B7\] widget-field\(모바일 높이 재조회\)/);
+assert.match(blockOnly, /PASS \[B7\] device-info\(블록 정리 재조회\)/);
+const staleBlock = run('scripts/verify.mjs', 'b7-not-persisted', blockArgs, 1);
+assert.match(staleBlock, /PASS \[B7\] widget-field\(모바일 높이 변경\)/);
+assert.match(staleBlock, /FAIL \[B7\] widget-field\(모바일 높이 재조회\)/);
+assert.match(staleBlock, /PASS \[B7\] device-info\(블록 정리 재조회\)/);
+const missingBlockId = run('scripts/verify.mjs', 'b7-missing-id', blockArgs, 1);
+assert.match(missingBlockId, /FAIL \[B7\] 풀 배너 슬라이드 추가 확인/);
+assert.doesNotMatch(missingBlockId, /\[B7\] widget-field/);
+assert.match(missingBlockId, /PASS \[B7\] delete\(시험 블록\)/);
+assert.match(missingBlockId, /PASS \[B7\] device-info\(블록 정리 재조회\)/);
+const ambiguousBlocks = run('scripts/verify.mjs', 'b7-missing-id-ambiguous', [...blockArgs, '--repeat=2'], 1);
+assert.doesNotMatch(ambiguousBlocks, /\[B7\] delete\(시험 블록\)/);
+assert.match(ambiguousBlocks, /FAIL \[B7\] device-info\(블록 정리 재조회\)/);
+assert.doesNotMatch(ambiguousBlocks, /반복 2\/2/);
+console.log('PASS 반복 검증: B7 추가 응답에 ID가 없을 때 단일 블록만 정리하고 대상이 불명확하면 중단');
+const leftoverBlock = run('scripts/verify.mjs', 'b7-not-deleted', [...blockArgs, '--repeat=2'], 1);
+assert.match(leftoverBlock, /FAIL \[B7\] device-info\(블록 정리 재조회\)/);
+assert.doesNotMatch(leftoverBlock, /반복 2\/2/);
+console.log('PASS 반복 검증: B7 블록의 저장값과 정리를 확인하고 불일치를 실패로 집계');
 
 const wrongPage = run('scripts/verify.mjs', 'wrong-page', [page, '--only=page', '--other=다른 페이지'], 1);
 assert.match(wrongPage, /FAIL \[A1\] current-page/);
