@@ -120,7 +120,7 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | E1 | 게시 차단 | [가드·훅](../../../README.md#안전-장치)과 로컬 `npm test` |
 | E2 | 게시 후 공개 페이지 확인 | `node scripts/check-live.mjs <공개 주소> --expect="문구" --absent="문구" --links`(읽기 전용). 링크는 화면별 최종 주소와 같은 출처를 검사하고, 외부·로그아웃 등 제외 주소로 이동한 건수는 `skippedRedirects`로 표시한다. |
 | E3 | 편집기 열기·브라우저 선택 | `npm run open -- <편집기 주소>` |
-| E4 | 편집 동작 반복 검증 | `node scripts/verify.mjs --page="!POC-…" --only=A2,B5 --repeat=3`. [지원 코드와 DB 검증 조건](../../../docs/CONTRIBUTING.md#편집-동작-반복-검증) |
+| E4 | 편집 동작 반복 검증 | `node scripts/verify.mjs --page="!POC-…" --only=A2,B5 --repeat=3`. [검증 준비와 명령](../../../docs/POC-RESULT.md#공통-준비와-명령) |
 | E5 | 시험 변경 복원 | [임시 변경 복원 규칙](../../../AGENTS.md#임시-변경-복원)에 맞는 경우의 편집기 복원 |
 | E6 | 편집 작업 기록 | 편집 요청별로 `save-work-log.mjs`로 기록을 저장하고 파일 경로를 보고한다. [저장 절차](../../../docs/FOR-AGENTS.md#편집-작업-기록) |
 

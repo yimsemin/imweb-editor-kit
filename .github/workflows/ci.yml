@@ -1,10 +1,9 @@
-# PR 과 main 에서 실제 사이트 없이 돌릴 수 있는 검사를 실행한다. 브라우저는 러너에 설치된 Chrome 을 쓴다.
 name: ci
 
 on:
   pull_request:
-  push:
     branches: [main]
+    paths-ignore: [README.md, 'docs/**/*.md']
 
 permissions:
   contents: read
