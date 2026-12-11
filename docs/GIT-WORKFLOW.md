@@ -33,7 +33,7 @@
 - 제목은 `<type>(<선택 scope>): <요약>` 형식이다. 요약은 소문자 명령형 영어를 권장한다. 제목은 72자 이내로 쓰고 끝에 마침표를 붙이지 않는다. 호환성을 깨는 변경은 콜론 앞에 `!`를 붙인다. 변경 이유가 필요하면 본문에 쓴다.
 - 사용자에게 보이는 변경은 같은 커밋에서 `CHANGELOG.md`의 `## [Unreleased]`도 고친다. 내부 변경(`refactor` `docs` `test` `build` `ci` `chore`)은 고치지 않는다. 기준은 [릴리스 규칙](RELEASING.md).
 - 커밋마다 `npm test`와 `npm run check`가 통과하는 상태여야 한다. [실행과 검증](../AGENTS.md#실행과-검증)
-- 커밋 이메일은 GitHub noreply 주소만 쓴다. 비밀값·실제 사이트 자료는 넣지 않는다([공개 금지 항목](CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것)).
+- 커밋 이메일은 GitHub noreply 주소만 쓴다. 비밀값·실제 사이트 자료는 넣지 않는다.
 
 ## 푸시와 PR
 
@@ -41,7 +41,6 @@
 - 이미 푸시한 작업 브랜치의 이력을 바꾸려면 사용자가 이 대화에서 직접 요청해야 한다. 이 경우 `git push --force-with-lease`를 쓴다.
 - PR 제목은 커밋 제목 형식이고, 본문은 `.github/pull_request_template.md`의 항목(요약 · 확인한 방법 · 남은 결정)을 채운다. 사용자에게 보이는 변화는 CHANGELOG 항목이 소유하므로 본문에 다시 쓰지 않는다. "확인한 방법"에는 실제로 실행한 것만 적고, 편집기 동작을 바꿨으면 복제 테스트 페이지(`!POC-`)에서 확인한 내용을 한 줄 넣는다.
 - 릴리스 PR은 `.github/PULL_REQUEST_TEMPLATE/release.md`를 쓴다(`?template=release.md`).
-- `ysm-contribution-policy`는 PR 제목 형식과 제목·본문·포함된 커밋의 AI 작성 표식을 검사한다. Dependabot 보안 PR 제목이 공통 형식과 다르면 유지관리자가 검토할 때 수정한다.
 
 ## 병합
 
