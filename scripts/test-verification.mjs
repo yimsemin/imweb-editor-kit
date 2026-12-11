@@ -18,6 +18,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
   const blockScenario = scenario.startsWith('b7-');
   const sectionScenarios = ['missing-section', 'b5-only', 'mobile-restore-failed'];
   const bodySections = [{ id: 's-test', kind: 'pc', widgets: [{ id: 'w-test' }], mobileHidden: true }];
+  let addedInfoFailed = false;
   let mobileHeight = '480';
   const galleryName = '!POC-갤러리';
   const originalGallery = { id: 'g-existing', title: '기존 제목', body: '기존 설명', image: 'original.png' };
@@ -56,6 +57,10 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
         mode = args.mode;
         return ok({ device: mode });
       case 'device-info':
+        if (scenario === 'b7-add-read-interrupted' && bodySections[0].widgets.length === 2 && !addedInfoFailed) {
+          addedInfoFailed = true;
+          return response({ ok: false });
+        }
         if (scenario === 'missing-section') return ok({ device: 'pc', sections: [] });
         if (blockScenario || sectionScenarios.includes(scenario)) {
           return ok({ device: mode, sections: bodySections });
@@ -70,6 +75,7 @@ function mockEditor(scenario, childProcess, syncBuiltinESMExports) {
         assert.deepEqual(args, { tab: '슬라이드', card: '풀 배너 슬라이드', near: 'w-test' });
         bodySections[0].widgets.push({ id: 'w-block' });
         if (scenario === 'b7-missing-id-ambiguous') bodySections[0].widgets.push({ id: 'w-other' });
+        if (scenario === 'b7-wrong-id') return ok({ created: 'w-unrelated', section: 's-test' });
         if (scenario.startsWith('b7-missing-id')) return ok({ section: 's-test' });
         return ok({ created: 'w-block', section: 's-test' });
       case 'widget-field': {
@@ -307,6 +313,14 @@ assert.doesNotMatch(ambiguousBlocks, /\[B7\] delete\(시험 블록\)/);
 assert.match(ambiguousBlocks, /FAIL \[B7\] device-info\(블록 정리 재조회\)/);
 assert.doesNotMatch(ambiguousBlocks, /반복 2\/2/);
 console.log('PASS 반복 검증: B7 추가 응답에 ID가 없을 때 단일 블록만 정리하고 대상이 불명확하면 중단');
+for (const scenario of ['b7-wrong-id', 'b7-add-read-interrupted']) {
+  const result = run('scripts/verify.mjs', scenario, blockArgs, 1);
+  assert.match(result, /PASS \[B7\] delete\(시험 블록\)/);
+  assert.match(result, /PASS \[B7\] device-info\(블록 정리 재조회\)/);
+  if (scenario === 'b7-wrong-id') assert.doesNotMatch(result, /\[B7\] widget-field/);
+  else assert.match(result, /PASS \[B7\] device-info\(블록 추가 후 재시도\)/);
+}
+console.log('PASS 반복 검증: B7 응답 ID 불일치 또는 첫 배치 조회 실패 뒤 시험 블록 정리');
 const leftoverBlock = run('scripts/verify.mjs', 'b7-not-deleted', [...blockArgs, '--repeat=2'], 1);
 assert.match(leftoverBlock, /FAIL \[B7\] device-info\(블록 정리 재조회\)/);
 assert.doesNotMatch(leftoverBlock, /반복 2\/2/);

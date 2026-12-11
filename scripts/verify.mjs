@@ -294,7 +294,8 @@ for (let i = 1; i <= repeat; i++) {
       const originalIds = original.flatMap((s) => s.widgets);
       const block = check('add-block', { tab: '슬라이드', card: '풀 배너 슬라이드', near: id });
       const reported = [block?.created].flat().filter((created) => typeof created === 'string' && created && !originalIds.includes(created));
-      const readAdded = sections(check, 'pc', () => true, 'device-info(블록 추가 후)');
+      const readAdded = sections(check, 'pc', () => true, 'device-info(블록 추가 후)') ??
+        sections(check, 'pc', () => true, 'device-info(블록 추가 후 재시도)');
       const newWidgets = readAdded?.filter((s) => s.kind === 'pc').flatMap((s) => s.widgets)
         .filter((w) => w.id && !originalIds.includes(w.id)) ?? [];
       const onlyAddition = newWidgets.length === 1 && isDeepStrictEqual(layout(readAdded, newWidgets[0].id), original);
@@ -315,9 +316,11 @@ for (let i = 1; i <= repeat; i++) {
             'widget-field(모바일 높이 재조회)');
         }
       }
-      // 응답에 ID가 빠졌어도 본문에 하나만 추가됐다면 삭제 명령의 세션 소유권 검사로 정리한다.
-      const cleanup = reported.length === 0 && onlyAddition ? newWidgets : added;
-      for (const { id: blockId } of cleanup) check('delete', { id: blockId }, (o) => o.deleted === blockId, 'delete(시험 블록)');
+      // 추가 응답과 별개로 배치에서 새 위젯 하나만 확인된 경우에만 기존 삭제 안전장치로 정리한다.
+      if (onlyAddition) {
+        const { id: blockId } = newWidgets[0];
+        check('delete', { id: blockId }, (o) => o.deleted === blockId, 'delete(시험 블록)');
+      }
       layoutRestored = !!sections(check, 'pc', (items) => isDeepStrictEqual(layout(items), original), 'device-info(블록 정리 재조회)');
     }
   }
