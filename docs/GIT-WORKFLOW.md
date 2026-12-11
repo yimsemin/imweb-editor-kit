@@ -41,7 +41,6 @@
 - 이미 푸시한 작업 브랜치의 이력을 바꾸려면 사용자가 이 대화에서 직접 요청해야 한다. 이 경우 `git push --force-with-lease`를 쓴다.
 - PR 제목은 커밋 제목 형식이고, 본문은 `.github/pull_request_template.md`의 항목(요약 · 확인한 방법 · 남은 결정)을 채운다. 사용자에게 보이는 변화는 CHANGELOG 항목이 소유하므로 본문에 다시 쓰지 않는다. "확인한 방법"에는 실제로 실행한 것만 적고, 편집기 동작을 바꿨으면 복제 테스트 페이지(`!POC-`)에서 확인한 내용을 한 줄 넣는다.
 - 릴리스 PR은 `.github/PULL_REQUEST_TEMPLATE/release.md`를 쓴다(`?template=release.md`).
-- `ysm-contribution-policy`는 PR 제목 형식과 제목·본문·포함된 커밋의 AI 작성 표식을 검사한다. Dependabot 보안 PR 제목이 공통 형식과 다르면 유지관리자가 검토할 때 수정한다.
 
 ## 병합
 
