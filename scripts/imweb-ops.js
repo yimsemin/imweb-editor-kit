@@ -869,6 +869,7 @@ async page => {
 
   if (op.name === 'widget-field') {
     // {id:'w…', fields:[{label:'모바일 높이', value:'500'}, …]}: 위젯 설정 패널(Shadow DOM)에서 라벨 옆 입력칸에 값을 넣고 Tab 으로 확정한다.
+    // read:true 면 입력하지 않고 각 label의 현재 값을 읽는다.
     // 설정 패널을 여는 우클릭 메뉴의 첫 "<이름> 설정" 항목을 쓴다. 입력칸이 아닌 항목(토글·버튼)은 지원하지 않는다.
     const id = outerId(op.id);
     await closePanel();
@@ -883,41 +884,50 @@ async page => {
     if (!first) fail('설정 메뉴를 찾지 못함');
     await menuClick(first);
     await wait(1800);
+    const inputFor = (label) => page.evaluate(({ label, read }) => {
+      const walk = (root, out) => {
+        for (const e of root.querySelectorAll('*')) {
+          if (e.shadowRoot) walk(e.shadowRoot, out);
+          out.push(e);
+        }
+        return out;
+      };
+      const all = walk(document, []);
+      const isVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const lab = all.find((e) => e.children.length === 0 && e.textContent.trim() === label && isVis(e));
+      if (!lab) return null;
+      const lr = lab.getBoundingClientRect();
+      // 라벨 아래(또는 같은 줄 오른쪽)에서 가장 가까운 보이는 텍스트 입력칸
+      const inputs = all.filter((e) => e.tagName === 'INPUT' && ['text', 'number', 'tel', ''].includes(e.type) && isVis(e));
+      const near = inputs.map((e) => { const r = e.getBoundingClientRect(); return { e, r, d: (r.y >= lr.y - 8 ? Math.abs(r.y - lr.y) : 9999) + Math.abs(r.x - lr.x) / 4 }; }).sort((a, b) => a.d - b.d)[0];
+      if (!near || near.d > 160) return null;
+      if (read) return { value: near.e.value };
+      near.e.scrollIntoView({ block: 'center' });
+      const r = near.e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, { label, read: op.read === true });
     const done = [];
-    for (const fld of op.fields || []) {
-      const pos = await page.evaluate((label) => {
-        const walk = (root, out) => {
-          for (const e of root.querySelectorAll('*')) {
-            if (e.shadowRoot) walk(e.shadowRoot, out);
-            out.push(e);
-          }
-          return out;
-        };
-        const all = walk(document, []);
-        const isVis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-        const lab = all.find((e) => e.children.length === 0 && e.textContent.trim() === label && isVis(e));
-        if (!lab) return null;
-        const lr = lab.getBoundingClientRect();
-        // 라벨 아래(또는 같은 줄 오른쪽)에서 가장 가까운 보이는 텍스트 입력칸
-        const inputs = all.filter((e) => e.tagName === 'INPUT' && ['text', 'number', 'tel', ''].includes(e.type) && isVis(e));
-        const near = inputs.map((e) => { const r = e.getBoundingClientRect(); return { e, r, d: (r.y >= lr.y - 8 ? Math.abs(r.y - lr.y) : 9999) + Math.abs(r.x - lr.x) / 4 }; }).sort((a, b) => a.d - b.d)[0];
-        if (!near || near.d > 160) return null;
-        near.e.scrollIntoView({ block: 'center' });
-        const r = near.e.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-      }, fld.label);
-      if (!pos) fail('입력칸을 찾지 못함: ' + fld.label);
-      await page.mouse.click(pos.x, pos.y);
-      await page.keyboard.press('ControlOrMeta+a');
-      await page.keyboard.type(String(fld.value));
-      await page.keyboard.press('Tab');
-      await wait(700);
-      done.push(fld.label);
+    try {
+      for (const { label, value } of op.fields || []) {
+        const input = await inputFor(label);
+        if (!input) fail('입력칸을 찾지 못함: ' + label);
+        if (op.read === true) {
+          done.push({ label, value: input.value });
+          continue;
+        }
+        await page.mouse.click(input.x, input.y);
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type(String(value));
+        await page.keyboard.press('Tab');
+        await wait(700);
+        done.push(label);
+      }
+    } finally {
+      await closeModal();
+      await page.mouse.click(70, 600);
+      await wait(500);
     }
-    await closeModal();
-    await page.mouse.click(70, 600);
-    await wait(500);
-    return { ok: true, id, set: done };
+    return { ok: true, id, ...(op.read === true ? { read: done } : { set: done }) };
   }
 
   if (op.name === 'widget-clip') {

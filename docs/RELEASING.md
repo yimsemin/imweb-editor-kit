@@ -45,9 +45,8 @@
 - 개발자가 한 일이 아니라 사용자가 보게 될 결과를 쓴다. 커밋 제목을 옮기지 않는다.
 - 이모지, 스크린샷, 홍보 문구를 쓰지 않는다. 코드 식별자·동작 이름·파일명은 원문을 쓴다.
 - 릴리스 직전에 `[Unreleased]` 맨 위에 이 릴리스를 한 문장으로 말하는 `_한 줄 요약_`을 쓴다.
-- 실제 사이트·페이지·DB 이름을 쓰지 않는다.
 
-`npm run check`(`scripts/release-check.mjs`)가 다음을 막는다: 첫 섹션이 `[Unreleased]`가 아님, 버전 순서·날짜 어긋남, 허용하지 않는 절·순서 위반·빈 절, 항목 형식 위반·200자 초과, 같은 릴리스 안의 중복 제목, `package.json` 버전과 최신 릴리스 불일치. 의미가 같은 다른 문장은 기계가 잡지 못하므로 릴리스 PR에서 `[Unreleased]`를 한 번 읽고 합친다.
+`npm run check`(`scripts/release-check.mjs`)가 다음을 막는다: 첫 섹션이 `[Unreleased]`가 아님, 버전 순서·날짜 어긋남, 허용하지 않는 절·순서 위반·빈 절, 항목 형식 위반·200자 초과, 같은 릴리스 안의 중복 제목, `package.json` 버전과 최신 릴리스 불일치.
 
 ## 릴리스 절차
 
@@ -55,8 +54,9 @@
 
 1. `main`에서 `chore/release-<버전>` 브랜치를 만든다.
 2. `CHANGELOG.md`에서 `## [Unreleased]` 아래 내용을 `## [<버전>] - YYYY-MM-DD` 섹션으로 옮기고(맨 위에 한 줄 요약), 새 빈 `## [Unreleased]`를 위에 둔다. `package.json`의 `version`을 같은 값으로 바꾼다(`npm install --package-lock-only`로 `package-lock.json`도 맞춘다).
-3. `npm test`와 `npm run check`를 실행하고 `chore: release v<버전>` 커밋으로 `main`에 PR한다(squash merge). 본문은 해당 버전의 CHANGELOG 섹션이다(`?template=release.md`).
-4. 병합된 `main` 커밋에 태그를 붙이고 GitHub Release를 만든다. 본문은 CHANGELOG의 해당 섹션이고, 배포 파일은 첨부하지 않는다.
+3. 새 릴리스 섹션을 읽고 같은 변경을 설명하는 항목을 합친다. 문서와 `CHANGELOG.md`에 실제 사이트·페이지·DB 이름이 없는지 확인한다. [실제 사이트 자료 비공개 규칙](../AGENTS.md#실제-사이트-자료-비공개)
+4. `npm test`와 `npm run check`를 실행하고 `chore: release v<버전>` 커밋으로 `main`에 PR한다. 해당 버전의 CHANGELOG 섹션을 PR 본문에 붙인다. [병합 방법](GIT-WORKFLOW.md#병합)
+5. 병합된 `main` 커밋에 태그를 붙이고 GitHub Release를 만든다. 본문은 CHANGELOG의 해당 섹션이고, 배포 파일은 첨부하지 않는다.
    ```sh
    git tag -a v<버전> -m "v<버전>" <릴리스 PR의 main 병합 커밋>
    git push origin v<버전>
