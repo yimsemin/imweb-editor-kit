@@ -16,7 +16,7 @@
 | 언어 사이트 이동, 기준 언어 페이지에 맞춘 번역·재구성 | [GLOBAL-SITES.md](GLOBAL-SITES.md) |
 | 편집기 동작이 막히거나 기능이 불확실할 때 볼 공식 가이드 색인 | [OFFICIAL-GUIDES.md](OFFICIAL-GUIDES.md) |
 | 헤더·푸터·섹션 템플릿·공통 디자인처럼 모든 페이지에 영향 가는 영역의 확인된 사실 | [WIDGETS.md](WIDGETS.md#모든-페이지에-영향-가는-영역) |
-| 브라우저 제어 명령 | `.claude/skills/playwright-cli/SKILL.md` |
+| 브라우저 제어 명령 | [Playwright CLI Skill](../.claude/skills/playwright-cli/SKILL.md) |
 | 검증된 범위와 한계 | [POC-RESULT.md](POC-RESULT.md) |
 
 Claude Code가 아닌 에이전트는 SKILL.md를 일반 절차 문서로 읽으면 된다. 훅은 Claude Code에만 적용되므로 `.playwright/cli.config.json`으로 연 브라우저를 써야 게시 가드를 받는다.
@@ -34,7 +34,7 @@ Claude Code가 아닌 에이전트는 SKILL.md를 일반 절차 문서로 읽으
 
 ```sh
 node scripts/test-guard.mjs                                 # 전부 PASS여야 한다
-npm run open -- https://<사이트>/admin/design             # 편집기 열기, 로그인은 사용자가
+npm run open -- "https://example.com/admin/design"        # 시험용 예시 주소를 사이트의 디자인 모드 주소로 바꾼다
 ```
 
 - 쓸 수 있는 브라우저가 없으면 번들 Chromium 설치 확인이 필요하다. 설치를 승인받았다면 `node scripts/test-guard.mjs --yes` 또는 `npm run open -- "https://example.com/admin/design" --yes`처럼 실행 중인 명령에 `--yes`를 붙인다.

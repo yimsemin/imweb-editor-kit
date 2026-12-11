@@ -75,12 +75,11 @@ CLI 출력·오류 안내와 에이전트에게 보내는 안내에 적용한다
 
 ```sh
 npm ci
-npm run open -- https://<사이트>/admin/design           # 브라우저 자동 선택, 로그인은 사용자가 열린 창에서 직접
 npm test                                                 # 게시 차단·게시 후 확인·편집 반복 검증·DB 사용처 조회의 로컬 시험
 npm run check                                            # CHANGELOG 형식·버전 검사
 ```
 
-사용법은 [README.md](README.md), 작업 절차는 [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md).
+사용법은 [README.md](README.md), 편집기 실행은 [에이전트용 안내](docs/FOR-AGENTS.md#시작-전-점검), 작업 절차는 [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md)를 따른다.
 
 <!-- ysm-baseline:start rev=3062316474 -->
 ## 공통 작업 규칙
