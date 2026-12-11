@@ -12,7 +12,7 @@
 - **성공 기준**: 페이지 이동·텍스트·이미지·버튼·갤러리·게시판 편집을 안전하게 완료하고(작업별 3회 이상 재현), 즉흥 브라우저 조작보다 호출 수·스냅샷·출력량이 줄어든다. 결과는 [docs/POC-RESULT.md](docs/POC-RESULT.md).
 - **하지 않을 것**: 자체 MCP 서버, 웹앱, 브라우저 확장, 아임웹 비공개 API 호출, 범용 위젯 엔진, 광범위한 드래그 앤 드롭 자동화.
 
-- **문서 규칙 예외**: 기능표와 남은 일의 정본은 [로드맵](docs/ROADMAP.md)이다. 기능표는 `일부 제공` 상태를 두고 제공 중인 기능의 제공 범위도 설명한다. 기능 코드 단위로 개발·검증하고, 사용자 안내는 같은 기능을 이름과 사용 범위로 설명한다. [기능 변경 절차](docs/CONTRIBUTING.md#기능을-바꿀-때)
+- **문서 규칙 예외**: 기능표와 남은 일의 정본은 [로드맵](docs/ROADMAP.md)이다. 기능표는 `일부 제공` 상태를 두고 제공 중인 기능의 제공 범위도 설명한다. 기능 코드 단위로 개발·검증하고, 사용자 안내는 같은 기능을 이름과 사용 범위로 설명한다.
 
 ## 절대 규칙: 게시완료 금지
 
@@ -55,7 +55,7 @@
 
 ## 실제 사이트 자료 비공개
 
-이 저장소는 공개된다. 실제 기업·개인·사이트를 알아볼 수 있는 자료(도메인, 상호, 페이지·상품명, 게시물·고객 정보, 스크린샷·스냅샷·로그)를 코드·문서·테스트·커밋에 넣지 않는다. 예시는 가상 값을 쓰고 실제 값은 실행 인자로만 넘긴다. 상세는 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md#공개-저장소에-올리면-안-되는-것).
+이 저장소는 공개된다. 실제 기업·개인·사이트를 알아볼 수 있는 자료(도메인, 상호, 페이지·상품명, 게시물·고객 정보, 스크린샷·스냅샷·로그)를 코드·문서·테스트·커밋에 넣지 않는다. 예시는 가상 값을 쓰고 실제 값은 실행 인자로만 넘긴다.
 
 ## 사용자 문구
 
@@ -82,12 +82,12 @@ npm run check                                            # CHANGELOG 형식·버
 
 사용법은 [README.md](README.md), 작업 절차는 [.claude/skills/imweb-editor/SKILL.md](.claude/skills/imweb-editor/SKILL.md).
 
-<!-- ysm-baseline:start rev=2270854182 -->
+<!-- ysm-baseline:start rev=3062316474 -->
 ## 공통 작업 규칙
 
 이 구역은 [`ysm-skills` 프로젝트 적용 표준](https://github.com/yimsemin/ysm-skills/blob/main/baseline/project-standard.md)에 따라 갱신한다. 프로젝트 고유 규칙과 채택한 [조건부 기준](https://github.com/yimsemin/ysm-skills/blob/main/baseline/conditional-rules.md)은 관리 구역 밖에 둔다.
 
-- Git 훅은 `core.hooksPath=.githooks`로 활성화한다. 커밋 메시지와 PR 제목·본문에는 기여자와 봇 모두 AI 표식·트레일러를 넣지 않는다. PR이 필요한 보호 브랜치에서는 GitHub 기여 검사를 필수로 둔다.
+- Git 훅은 `core.hooksPath=.githooks`로 활성화한다. 커밋 메시지와 PR 제목·본문에는 기여자와 봇 모두 AI 표식·트레일러를 넣지 않는다.
 - 저장소 내부 작업 브랜치는 `feat/`, `fix/`, `docs/`, `chore/`, `ci/` 뒤에 kebab-case를 권장한다. 커밋·PR 제목은 `<type>(<선택 scope>): <요약>` 형식을 따른다.
 - `main`과 `develop`은 PR로 갱신한다. `main`의 첫 커밋과 쓰기 권한자가 한 명인 저장소의 직행 선언은 예외다. 보호 브랜치와 태그의 강제 변경은 팀의 승인과 [표준에 명시된 보호 절차](https://github.com/yimsemin/ysm-skills/blob/main/baseline/project-standard.md#git-예외와-프로젝트별-설정)를 따른다.
 - Dependabot이 지원하는 의존성 또는 외부 GitHub Actions를 실제로 사용하는 활성 저장소에는 Dependabot을 설정한다. Dependabot PR은 유지관리자가 검토 후 승인해 병합하고 작업 브랜치를 정리한다. 자동 병합은 금지한다.
