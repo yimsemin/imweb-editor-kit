@@ -108,7 +108,7 @@ PC에서 고쳐도 모바일이 따라 바뀌지 않는 부분이 있다. PC 섹
 | B4 | 일반 위젯 찾기·추가·복사·삭제 | `find-widget`, `add-widget`(`type` 또는 `label`), `copy-paste`, `widget-clip`, `section-menu`의 `widget-paste`, `delete` |
 | B5 | 본문 섹션 구성 | `section-menu`의 `empty`, `mobile-add`, `copy`, `paste`, `up`, `down`, `delete` |
 | B6 | PC·모바일 디자인 맞추기 | `device`, `device-info`, `mobile-hide` |
-| B7 | 콘텐츠 블록과 일반 위젯 설정 | `add-block`, `widget-field`, `widget-probe`(설정 읽기), [코드 위젯 절차](../../../docs/PAGE-REDESIGN.md#3-섹션을-만든다) |
+| B7 | 콘텐츠 블록과 일반 위젯 설정 | `add-block`, `widget-field`, `widget-probe`(설정 읽기), [기존 코드 위젯 수정 절차](../../../docs/PAGE-REDESIGN.md#기존-코드-위젯-수정) |
 | B8 | 본문 섹션 템플릿 삽입 | `section-template '{"title":"!POC-테스트"}'`. 현재 열려 있는, 본문이 빈 PC 시험 페이지에 키비주얼 첫 템플릿을 삽입한다. |
 | C1 | 갤러리 이미지 편집 | `gallery-info`, `gallery-add`, `gallery-set`(교체·삭제·제목·설명, `index`로 항목 지정), `gallery-move` |
 | C2 | 갤러리 연동 | `gallery-link`(복제본 연동 복구는 `restore`) |
